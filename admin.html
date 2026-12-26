@@ -60,11 +60,9 @@
                 </div>
               </div>
               <div class="mb-2">
-                <label class="form-label fw-semibold">File đề PDF (tùy chọn)</label>
-                <div class="pdf-drop" id="pdf-drop">
-                  <div id="pdf-drop-text">📄 Kéo file PDF vào đây, hoặc bấm để chọn</div>
-                  <input type="file" id="pdf-file" accept="application/pdf" hidden />
-                </div>
+                <label class="form-label fw-semibold">Link Google Drive của file PDF (tùy chọn)</label>
+                <input type="text" class="form-control" id="exam-pdf-link" placeholder="https://drive.google.com/file/d/..." />
+                <div class="form-text">Upload PDF lên Drive, chọn Chia sẻ > "Bất kỳ ai có liên kết", rồi dán link vào đây.</div>
               </div>
               <div class="mb-3">
                 <label class="form-label fw-semibold">Danh sách SBD được thi (cách nhau bằng dấu phẩy hoặc xuống dòng, để trống nếu cho tất cả)</label>
@@ -194,7 +192,6 @@
 
     <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
-    <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-storage-compat.js"></script>
     <script src="js/config.js"></script>
     <script src="js/scoring.js"></script>
     <script src="js/db.js"></script>

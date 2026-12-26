@@ -256,49 +256,22 @@
     location.href = "index.html";
   });
 
-  // ---------- Kéo thả file PDF ----------
-  let pendingPdf = null;
-  const DEFAULT_PDF_TEXT = "📄 Kéo file PDF vào đây, hoặc bấm để chọn";
-  const dropZone = $("pdf-drop");
-  const pdfInput = $("pdf-file");
-  const pdfLabel = $("pdf-drop-text");
-
-  const showPdfChoice = (file) => {
-    if (!file) return;
-    if (file.type !== "application/pdf") return alert("Chỉ nhận file PDF.");
-    pendingPdf = file;
-    pdfLabel.textContent = `📄 ${file.name}`;
-    dropZone.classList.add("has-file");
+  // ---------- Link PDF từ Google Drive ----------
+  // Chuyển link chia sẻ của Drive thành link xem trực tiếp để nhúng vào trang làm bài.
+  const toDrivePreviewUrl = (link) => {
+    const text = link.trim();
+    if (!text) return null;
+    const match = text.match(/\/d\/([a-zA-Z0-9_-]+)/) || text.match(/[?&]id=([a-zA-Z0-9_-]+)/);
+    if (!match) {
+      throw new Error("Link Google Drive không hợp lệ. Hãy dán link dạng https://drive.google.com/file/d/...");
+    }
+    return `https://drive.google.com/file/d/${match[1]}/preview`;
   };
-
-  const resetPdfPicker = () => {
-    pendingPdf = null;
-    pdfInput.value = "";
-    pdfLabel.textContent = DEFAULT_PDF_TEXT;
-    dropZone.classList.remove("has-file");
-  };
-
-  dropZone.addEventListener("click", () => pdfInput.click());
-  pdfInput.addEventListener("change", () => showPdfChoice(pdfInput.files[0]));
-  dropZone.addEventListener("dragover", (event) => {
-    event.preventDefault();
-    dropZone.classList.add("dragging");
-  });
-  dropZone.addEventListener("dragleave", () => dropZone.classList.remove("dragging"));
-  dropZone.addEventListener("drop", (event) => {
-    event.preventDefault();
-    dropZone.classList.remove("dragging");
-    showPdfChoice(event.dataTransfer.files[0]);
-  });
 
   $("exam-form").addEventListener("submit", async (event) => {
     event.preventDefault();
     try {
-      let pdfUrl = null;
-      if (pendingPdf) {
-        pdfLabel.textContent = "Đang tải file PDF lên...";
-        pdfUrl = await DB.uploadPdf(pendingPdf);
-      }
+      const pdfUrl = toDrivePreviewUrl($("exam-pdf-link").value);
       const exam = {
         title: $("exam-title").value.trim(),
         pdfUrl,
@@ -310,12 +283,10 @@
       const examId = await DB.nextExamId();
       await DB.saveExam(examId, exam);
       event.target.reset();
-      resetPdfPicker();
       await refreshExams();
       alert(`Đã phát hành đề số ${examId}.`);
     } catch (error) {
       console.error(error);
-      pdfLabel.textContent = pendingPdf ? `📄 ${pendingPdf.name}` : DEFAULT_PDF_TEXT;
       alert(`Không tạo được đề: ${error.message}`);
     }
   });

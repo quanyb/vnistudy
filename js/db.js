@@ -40,13 +40,6 @@ const DB = {
     return firestore.collection("exams").doc(String(examId)).update(settings);
   },
 
-  // Tải file PDF lên Firebase Storage và trả về đường dẫn tải về.
-  async uploadPdf(file) {
-    const ref = firebase.storage().ref(`exam-pdfs/${Date.now()}.pdf`);
-    await ref.put(file, { contentType: "application/pdf" });
-    return ref.getDownloadURL();
-  },
-
   deleteExam(examId) {
     return firestore.collection("exams").doc(String(examId)).delete();
   },

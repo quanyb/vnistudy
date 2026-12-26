@@ -234,30 +234,27 @@
     }
   };
 
-  // ---------- Xem đề PDF ----------
-  // Nút "Xem đề thi" chỉ hiện khi đề có pdfUrl. Mở overlay và nạp file lúc bấm.
+  // ---------- Đề PDF bên trái, phiếu bên phải ----------
+  // Chỉ chia đôi khi đề có pdfUrl. Nút ẩn/hiện để phiếu trở lại chiều rộng đầy đủ.
   const setupPdfViewer = (examData) => {
     if (!examData.pdfUrl) return;
 
-    const openButton = document.getElementById("pdf-open");
-    const overlay = document.getElementById("pdf-overlay");
+    const layout = document.getElementById("exam-layout");
+    const toggleButton = document.getElementById("pdf-open");
     const frame = document.getElementById("pdf-frame");
-    const closeButton = document.getElementById("pdf-close");
     // exam.html cũ chưa có khung xem PDF: bỏ qua thay vì làm lỗi cả trang.
-    if (!openButton || !overlay || !frame || !closeButton) return;
+    if (!layout || !toggleButton || !frame) return;
 
-    openButton.hidden = false;
-    openButton.addEventListener("click", () => {
-      // Link Firebase Storage đã được mã hóa sẵn; đường dẫn tương đối (pdfs/...) thì cần mã hóa.
-      if (!frame.src) {
-        const url = examData.pdfUrl;
-        frame.src = /^https?:/.test(url) ? url : encodeURI(url);
-      }
-      overlay.classList.add("open");
-    });
-    closeButton.addEventListener("click", () => overlay.classList.remove("open"));
-    overlay.addEventListener("click", (event) => {
-      if (event.target === overlay) overlay.classList.remove("open");
+    // Link Drive dạng /preview là link đã đầy đủ; đường dẫn tương đối (pdfs/...) cần mã hóa.
+    const url = examData.pdfUrl;
+    frame.src = /^https?:/.test(url) ? url : encodeURI(url);
+
+    layout.classList.add("has-pdf");
+    toggleButton.hidden = false;
+    toggleButton.textContent = "Ẩn đề thi";
+    toggleButton.addEventListener("click", () => {
+      const shown = layout.classList.toggle("has-pdf");
+      toggleButton.textContent = shown ? "Ẩn đề thi" : "Hiện đề thi";
     });
   };
 

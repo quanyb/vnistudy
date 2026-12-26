@@ -1,0 +1,104 @@
+body {
+  background-color: #f8f9fa;
+  font-family: Arial, sans-serif;
+}
+
+.brand {
+  font-weight: bold;
+  color: #ff6600 !important;
+  font-size: 22px;
+}
+
+.btn-vni {
+  background-color: #ff6600;
+  color: #fff;
+  border: none;
+}
+
+.btn-vni:hover {
+  background-color: #e05500;
+  color: #fff;
+}
+
+.section-card {
+  background: #fff;
+  border-radius: 8px;
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.05);
+  padding: 24px;
+  margin-bottom: 24px;
+}
+
+.section-card h2 {
+  font-size: 20px;
+  border-bottom: 2px solid #007bff;
+  padding-bottom: 8px;
+  margin-bottom: 16px;
+}
+
+.key-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  background: #f8f9fa;
+  padding: 10px;
+  border: 1px solid #ddd;
+  border-radius: 4px;
+  max-height: 240px;
+  overflow-y: auto;
+  font-size: 13px;
+}
+
+.key-grid.two-col {
+  grid-template-columns: 1fr 1fr;
+}
+
+.key-grid input[type="text"] {
+  width: 70px;
+}
+
+.table-scroll {
+  max-height: 420px;
+  overflow-y: auto;
+}
+
+.exam-card {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 15px 20px;
+  border: 1px solid #e1e4e8;
+  border-radius: 5px;
+  margin-bottom: 15px;
+  background: #fafbfc;
+}
+
+.top-1 {
+  background-color: #fff3cd;
+  font-weight: bold;
+}
+
+.modal-backdrop-custom {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.5);
+  display: none;
+  align-items: center;
+  justify-content: center;
+  z-index: 1000;
+}
+
+.modal-backdrop-custom.open {
+  display: flex;
+}
+
+.modal-box {
+  background: #fff;
+  border-radius: 8px;
+  padding: 24px;
+  width: min(680px, 95vw);
+  max-height: 88vh;
+  overflow-y: auto;
+  box-shadow: 0 5px 15px rgba(0, 0, 0, 0.3);
+}

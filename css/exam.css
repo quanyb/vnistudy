@@ -1,0 +1,290 @@
+      * {
+        box-sizing: border-box;
+        font-family: Arial, sans-serif;
+        font-size: 13px;
+      }
+      body {
+        background-color: #f0f0f0;
+        display: flex;
+        justify-content: center;
+        padding: 20px;
+        margin: 0;
+      }
+      .omr-sheet {
+        background-color: #fff;
+        width: 800px;
+        padding: 30px;
+        border: 2px solid #000;
+        position: relative;
+        box-shadow: 0 0 10px rgba(0, 0, 0, 0.1);
+      }
+      .corner-marker {
+        position: absolute;
+        width: 14px;
+        height: 14px;
+        background-color: #000;
+      }
+      .top-left {
+        top: 10px;
+        left: 10px;
+      }
+      .top-right {
+        top: 10px;
+        right: 10px;
+      }
+      .bottom-left {
+        bottom: 10px;
+        left: 10px;
+      }
+      .bottom-right {
+        bottom: 10px;
+        right: 10px;
+      }
+      .header-title {
+        text-align: center;
+        font-weight: bold;
+        font-size: 18px;
+        text-transform: uppercase;
+        margin-bottom: 15px;
+      }
+      .info-container {
+        display: grid;
+        grid-template-columns: 2.5fr 4.5fr 3fr;
+        gap: 15px;
+        margin-bottom: 20px;
+      }
+      .info-box {
+        border: 1px solid #000;
+        padding: 8px;
+      }
+      .signature-zone {
+        display: grid;
+        grid-template-rows: 1fr 1fr;
+        height: 100%;
+      }
+      .sig-row {
+        border: 1px solid #000;
+        padding: 5px;
+        text-align: center;
+      }
+      .student-info p {
+        margin: 6px 0;
+      }
+      .student-info input[type="text"] {
+        border: none;
+        border-bottom: 1px dotted #000;
+        width: 65%;
+        outline: none;
+      }
+      .code-zone {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 10px;
+      }
+      .code-box {
+        border: 1px solid #000;
+        padding: 5px;
+        text-align: center;
+      }
+      .code-title {
+        font-weight: bold;
+        font-size: 11px;
+        margin-bottom: 5px;
+      }
+      .grid-inputs {
+        display: flex;
+        justify-content: center;
+        gap: 2px;
+        margin-bottom: 5px;
+      }
+      .grid-inputs input {
+        width: 16px;
+        height: 20px;
+        text-align: center;
+        border: 1px solid #000;
+        font-weight: bold;
+      }
+      .bubble-column-container {
+        display: flex;
+        justify-content: center;
+        gap: 2px;
+      }
+      .bubble-col {
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+        align-items: center;
+      }
+      .bubble-col label {
+        display: block;
+        width: 16px;
+        height: 16px;
+        border: 1px solid #000;
+        border-radius: 50%;
+        font-size: 9px;
+        line-height: 14px;
+        text-align: center;
+        cursor: pointer;
+      }
+      .bubble-col input[type="radio"] {
+        display: none;
+      }
+      .bubble-col input[type="radio"]:checked + label {
+        background-color: #000;
+        color: #fff;
+      }
+      .section-title {
+        background-color: #fff;
+        font-weight: bold;
+        padding: 5px 0;
+        border-bottom: 2px solid #000;
+        margin-top: 15px;
+        margin-bottom: 10px;
+        text-transform: uppercase;
+      }
+      .part1-grid {
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        gap: 15px;
+      }
+      .part1-col {
+        border: 1px solid #ccc;
+        padding: 5px;
+      }
+      .part1-header {
+        display: grid;
+        grid-template-columns: 30px repeat(4, 1fr);
+        text-align: center;
+        font-weight: bold;
+        margin-bottom: 5px;
+      }
+      .part1-row {
+        display: grid;
+        grid-template-columns: 30px repeat(4, 1fr);
+        align-items: center;
+        margin-bottom: 4px;
+      }
+      .part1-row .q-num {
+        font-weight: bold;
+        text-align: center;
+      }
+      .part1-row .option {
+        text-align: center;
+      }
+      .part1-row input[type="radio"] {
+        width: 16px;
+        height: 16px;
+        cursor: pointer;
+      }
+      .part2-grid {
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        gap: 10px;
+      }
+      .part2-table {
+        border: 1px solid #000;
+        border-collapse: collapse;
+        width: 100%;
+        text-align: center;
+      }
+      .part2-table th,
+      .part2-table td {
+        border: 1px solid #000;
+        padding: 3px;
+      }
+      .part2-table input[type="radio"] {
+        width: 14px;
+        height: 14px;
+        cursor: pointer;
+      }
+      .part3-grid {
+        display: grid;
+        grid-template-columns: repeat(6, 1fr);
+        gap: 8px;
+      }
+      .part3-box {
+        border: 1px solid #000;
+        padding: 5px;
+      }
+      .part3-q-title {
+        text-align: center;
+        font-weight: bold;
+        margin-bottom: 5px;
+        border-bottom: 1px solid #000;
+        padding-bottom: 3px;
+      }
+      .part3-inputs {
+        display: flex;
+        justify-content: center;
+        gap: 3px;
+        margin-bottom: 6px;
+      }
+      .part3-inputs input[type="text"] {
+        width: 18px;
+        height: 18px;
+        text-align: center;
+        font-weight: bold;
+        border: 1px solid #000;
+      }
+      .status-bar {
+        background-color: #0275d8;
+        color: #fff;
+        padding: 5px 10px;
+        position: fixed;
+        bottom: 0;
+        left: 0;
+        right: 0;
+        text-align: center;
+        font-size: 11px;
+        z-index: 999;
+      }
+      .submit-container {
+        text-align: center;
+        margin-top: 30px;
+        padding-top: 20px;
+        border-top: 2px dashed #000;
+      }
+      .btn-submit {
+        background-color: #28a745;
+        color: white;
+        font-size: 16px;
+        font-weight: bold;
+        padding: 12px 40px;
+        border: none;
+        border-radius: 5px;
+        cursor: pointer;
+        transition: background 0.2s;
+      }
+      .btn-submit:hover {
+        background-color: #218838;
+      }
+      .result-box {
+        display: none;
+        margin-top: 20px;
+        padding: 20px;
+        border: 2px solid #28a745;
+        background-color: #d4edda;
+        border-radius: 5px;
+        text-align: left;
+      }
+      .result-box h3 {
+        margin-top: 0;
+        color: #155724;
+        font-size: 18px;
+      }
+      .score-text {
+        font-size: 24px;
+        font-weight: bold;
+        color: #dc3545;
+        text-align: center;
+        margin: 15px 0;
+      }
+      .details-list {
+        font-family: monospace;
+        font-size: 12px;
+        max-height: 200px;
+        overflow-y: auto;
+        background: white;
+        padding: 10px;
+        border: 1px solid #ccc;
+      }

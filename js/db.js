@@ -1,0 +1,158 @@
+// Lớp truy cập dữ liệu (Firestore). Toàn bộ trang đều đi qua DB, không gọi Firestore trực tiếp.
+//
+// Cấu trúc dữ liệu:
+//   exams/{examId}          -> đề thi + đáp án
+//   students/{username}     -> học sinh: họ tên, mã lớp, SBD, mật khẩu
+//   attempts/{sbd}_{examId} -> bài làm: mốc giờ bắt đầu, nháp đáp án, điểm khi đã nộp
+
+if (FIREBASE_CONFIG.projectId.startsWith("YOUR_")) {
+  alert("Chưa cấu hình Firebase: mở js/config.js và dán cấu hình của bạn vào.");
+}
+
+firebase.initializeApp(FIREBASE_CONFIG);
+const firestore = firebase.firestore();
+
+function attemptKey(sbd, examId) {
+  return `${sbd}_${examId}`;
+}
+
+function snapshotToList(snapshot) {
+  return snapshot.docs.map((doc) => ({ id: doc.id, ...doc.data() }));
+}
+
+const DB = {
+  // ---- Đề thi ----
+  async listExams() {
+    const snapshot = await firestore.collection("exams").get();
+    return snapshotToList(snapshot).sort((a, b) => Number(a.id) - Number(b.id));
+  },
+
+  async getExam(examId) {
+    const doc = await firestore.collection("exams").doc(String(examId)).get();
+    return doc.exists ? { id: doc.id, ...doc.data() } : null;
+  },
+
+  saveExam(examId, exam) {
+    return firestore.collection("exams").doc(String(examId)).set(exam);
+  },
+
+  deleteExam(examId) {
+    return firestore.collection("exams").doc(String(examId)).delete();
+  },
+
+  async nextExamId() {
+    const exams = await this.listExams();
+    const maxId = Math.max(0, ...exams.map((exam) => Number(exam.id)));
+    return String(maxId + 1);
+  },
+
+  // Cập nhật đáp án đề và chấm lại toàn bộ bài đã nộp của đề đó.
+  async updateExamKey(examId, answerKey) {
+    const id = String(examId);
+    await firestore.collection("exams").doc(id).update({ answerKey });
+
+    const snapshot = await firestore
+      .collection("attempts")
+      .where("submitted", "==", true)
+      .where("examId", "==", id)
+      .get();
+
+    const batch = firestore.batch();
+    snapshot.docs.forEach((doc) => {
+      const score = calculateScore(answerKey, doc.data().answers);
+      batch.update(doc.ref, { score });
+    });
+    await batch.commit();
+  },
+
+  async importExams(examsById) {
+    const batch = firestore.batch();
+    Object.entries(examsById).forEach(([id, exam]) => {
+      batch.set(firestore.collection("exams").doc(String(id)), exam);
+    });
+    await batch.commit();
+    return Object.keys(examsById).length;
+  },
+
+  // ---- Học sinh ----
+  async listStudents() {
+    const snapshot = await firestore.collection("students").get();
+    return snapshotToList(snapshot).sort((a, b) => a.name.localeCompare(b.name, "vi"));
+  },
+
+  async getStudent(username) {
+    const doc = await firestore.collection("students").doc(username).get();
+    return doc.exists ? { id: doc.id, ...doc.data() } : null;
+  },
+
+  async findStudentBySbd(sbd) {
+    const snapshot = await firestore.collection("students").where("sbd", "==", sbd).limit(1).get();
+    return snapshot.empty ? null : snapshot.docs[0].data();
+  },
+
+  // Ném lỗi nếu username đã tồn tại.
+  async addStudent(student) {
+    const ref = firestore.collection("students").doc(student.username);
+    await firestore.runTransaction(async (transaction) => {
+      const existing = await transaction.get(ref);
+      if (existing.exists) throw new Error("Username này đã tồn tại.");
+      transaction.set(ref, student);
+    });
+  },
+
+  deleteStudent(username) {
+    return firestore.collection("students").doc(username).delete();
+  },
+
+  // ---- Bài làm ----
+  async getAttempt(key) {
+    const doc = await firestore.collection("attempts").doc(key).get();
+    return doc.exists ? doc.data() : null;
+  },
+
+  // Tạo bài nếu chưa có, nếu đã có thì trả về bài cũ (để tải lại trang không reset đồng hồ).
+  ensureAttempt(key, initialData) {
+    const ref = firestore.collection("attempts").doc(key);
+    return firestore.runTransaction(async (transaction) => {
+      const existing = await transaction.get(ref);
+      if (existing.exists) return existing.data();
+      transaction.set(ref, initialData);
+      return initialData;
+    });
+  },
+
+  // Lắng nghe thay đổi của bài làm (đồng bộ nháp khi mở cùng bài ở nhiều thiết bị).
+  watchAttempt(key, callback) {
+    return firestore
+      .collection("attempts")
+      .doc(key)
+      .onSnapshot((snapshot) => {
+        callback(snapshot.exists ? snapshot.data() : null, snapshot.metadata.hasPendingWrites);
+      });
+  },
+
+  saveDraft(key, draft) {
+    return firestore.collection("attempts").doc(key).update({ draft });
+  },
+
+  // Ném lỗi nếu bài đã được nộp trước đó.
+  submitAttempt(key, answers, score) {
+    const ref = firestore.collection("attempts").doc(key);
+    return firestore.runTransaction(async (transaction) => {
+      const existing = await transaction.get(ref);
+      if (!existing.exists) throw new Error("Không tìm thấy bài thi.");
+      if (existing.data().submitted) throw new Error("Bạn đã nộp bài đề này rồi!");
+      transaction.update(ref, { submitted: true, answers, score, submittedAt: Date.now() });
+      return score;
+    });
+  },
+
+  async listSubmitted() {
+    const snapshot = await firestore.collection("attempts").where("submitted", "==", true).get();
+    return snapshotToList(snapshot).sort((a, b) => b.score - a.score);
+  },
+
+  deleteAttempt(key) {
+    return firestore.collection("attempts").doc(key).delete();
+  },
+};

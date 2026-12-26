@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="vi">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Phiếu trắc nghiệm - VniStudy</title>
+    <link href="css/exam.css" rel="stylesheet" />
+    <style>
+      .timer-badge {
+        position: fixed;
+        top: 12px;
+        right: 16px;
+        background: #212529;
+        color: #fff;
+        font-family: monospace;
+        font-size: 18px;
+        font-weight: bold;
+        padding: 8px 14px;
+        border-radius: 6px;
+        z-index: 1000;
+      }
+      .timer-badge.warning {
+        background: #dc3545;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="timer-badge" id="timer">--:--:--</div>
+
+    <div class="omr-sheet" id="omr" style="margin-bottom: 60px">
+      <div class="corner-marker top-left"></div>
+      <div class="corner-marker top-right"></div>
+      <div class="corner-marker bottom-left"></div>
+      <div class="corner-marker bottom-right"></div>
+
+      <div class="header-title" id="exam-title">Phiếu trả lời trắc nghiệm</div>
+
+      <div class="info-container">
+        <div class="signature-zone">
+          <div class="sig-row">Họ tên, chữ ký của Giám thị 1</div>
+          <div class="sig-row">Họ tên, chữ ký của Giám thị 2</div>
+        </div>
+
+        <div class="info-box student-info">
+          <p>1. Hội đồng thi: <input type="text" id="info-1" class="sync-input" /></p>
+          <p>2. Điểm thi: <input type="text" id="info-2" class="sync-input" /></p>
+          <p>3. Phòng thi số: <input type="text" id="info-3" class="sync-input" style="width: 30%" /></p>
+          <p>4. Họ và tên thí sinh: <input type="text" id="info-4" class="sync-input" readonly /></p>
+          <p>5. Ngày sinh: <input type="text" id="info-5" class="sync-input" style="width: 40%" /> (Nam/Nữ)</p>
+          <p>6. Chữ ký của thí sinh: <input type="text" id="info-6" class="sync-input" /></p>
+        </div>
+
+        <div class="code-zone">
+          <div class="code-box">
+            <div class="code-title">7. Số báo danh</div>
+            <div class="grid-inputs" id="sbd-inputs"></div>
+            <div class="bubble-column-container" id="sbd-bubbles"></div>
+          </div>
+          <div class="code-box">
+            <div class="code-title">8. Mã đề thi</div>
+            <div class="grid-inputs" id="made-inputs"></div>
+            <div class="bubble-column-container" id="made-bubbles"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="section-title">Phần I (Tô tròn đáp án)</div>
+      <div class="part1-grid" id="part1"></div>
+
+      <div class="section-title">Phần II (Đúng / Sai)</div>
+      <div class="part2-grid" id="part2"></div>
+
+      <div class="section-title">Phần III (Nhập ô vuông ngắn)</div>
+      <div class="part3-grid" id="part3"></div>
+
+      <div class="submit-container">
+        <button class="btn-submit" id="submit-btn">NỘP BÀI VÀ CHẤM ĐIỂM</button>
+        <div class="result-box" id="result-zone">
+          <h3>KẾT QUẢ CHẤM ĐIỂM TỰ ĐỘNG</h3>
+          <div class="score-text" id="score-display"></div>
+          <div id="summary-text"></div>
+          <p class="mt-3 mb-0"><a href="home.html">⬅️ Về danh sách đề</a> · <a href="ranking.html">Xem bảng xếp hạng</a></p>
+        </div>
+      </div>
+    </div>
+
+    <div class="status-bar" id="status">Đang tải đề thi...</div>
+
+    <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+    <script src="js/config.js"></script>
+    <script src="js/scoring.js"></script>
+    <script src="js/timer.js"></script>
+    <script src="js/db.js"></script>
+    <script src="js/auth.js"></script>
+    <script src="js/exam.js"></script>
+  </body>
+</html>

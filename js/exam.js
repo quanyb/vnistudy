@@ -243,6 +243,8 @@
     const overlay = document.getElementById("pdf-overlay");
     const frame = document.getElementById("pdf-frame");
     const closeButton = document.getElementById("pdf-close");
+    // exam.html cũ chưa có khung xem PDF: bỏ qua thay vì làm lỗi cả trang.
+    if (!openButton || !overlay || !frame || !closeButton) return;
 
     openButton.hidden = false;
     openButton.addEventListener("click", () => {

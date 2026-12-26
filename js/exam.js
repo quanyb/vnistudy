@@ -248,7 +248,11 @@
 
     openButton.hidden = false;
     openButton.addEventListener("click", () => {
-      if (!frame.src) frame.src = encodeURI(examData.pdfUrl);
+      // Link Firebase Storage đã được mã hóa sẵn; đường dẫn tương đối (pdfs/...) thì cần mã hóa.
+      if (!frame.src) {
+        const url = examData.pdfUrl;
+        frame.src = /^https?:/.test(url) ? url : encodeURI(url);
+      }
       overlay.classList.add("open");
     });
     closeButton.addEventListener("click", () => overlay.classList.remove("open"));
@@ -271,7 +275,7 @@
     sheet.addEventListener("input", scheduleDraftSave);
     sheet.addEventListener("change", scheduleDraftSave);
 
-    const durationMs = EXAM_DURATION_MINUTES * 60 * 1000;
+    const durationMs = (exam.durationMinutes ?? EXAM_DURATION_MINUTES) * 60 * 1000;
     const now = Date.now();
     const attempt = await DB.ensureAttempt(key, {
       name: student.name,

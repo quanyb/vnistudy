@@ -73,6 +73,12 @@
   };
 
   // ---------- Tiện ích ----------
+  // Thời gian làm bài: số nguyên từ 1 đến 300 phút, mặc định 90.
+  const clampDuration = (value) => {
+    const minutes = Math.round(Number(value)) || EXAM_DURATION_MINUTES;
+    return Math.min(300, Math.max(1, minutes));
+  };
+
   const parseSbdList = (text) =>
     text
       .split(/[,\n]/)
@@ -85,6 +91,7 @@
     pdfUrl: raw.pdfUrl ?? raw.pdf_url ?? null,
     examPassword: raw.examPassword ?? raw.exam_password ?? "",
     allowedSbds: raw.allowedSbds ?? raw.allowed_sbds ?? [],
+    durationMinutes: raw.durationMinutes ?? EXAM_DURATION_MINUTES,
     answerKey: raw.answerKey ?? raw.answer_key ?? { part1: {}, part2: {}, part3: {} },
   });
 
@@ -101,7 +108,7 @@
             (exam) => `
             <tr>
               <td>${esc(exam.id)}</td>
-              <td><b>${esc(exam.title)}</b></td>
+              <td><b>${esc(exam.title)}</b> <small class="text-muted">(${exam.durationMinutes ?? EXAM_DURATION_MINUTES} phút)</small></td>
               <td class="d-flex gap-1">
                 <button class="btn btn-warning btn-sm" data-action="edit-exam" data-id="${esc(exam.id)}">Sửa đáp án</button>
                 <button class="btn btn-danger btn-sm" data-action="delete-exam" data-id="${esc(exam.id)}">Xóa</button>
@@ -160,6 +167,7 @@
     editingExamId = examId;
     $("edit-title").textContent = `Sửa đáp án đề: ${exam.title}`;
     fillKeyGrid("edit", exam.answerKey);
+    $("edit-duration").value = exam.durationMinutes ?? EXAM_DURATION_MINUTES;
     openModal("edit-modal");
   };
 
@@ -248,23 +256,66 @@
     location.href = "index.html";
   });
 
+  // ---------- Kéo thả file PDF ----------
+  let pendingPdf = null;
+  const DEFAULT_PDF_TEXT = "📄 Kéo file PDF vào đây, hoặc bấm để chọn";
+  const dropZone = $("pdf-drop");
+  const pdfInput = $("pdf-file");
+  const pdfLabel = $("pdf-drop-text");
+
+  const showPdfChoice = (file) => {
+    if (!file) return;
+    if (file.type !== "application/pdf") return alert("Chỉ nhận file PDF.");
+    pendingPdf = file;
+    pdfLabel.textContent = `📄 ${file.name}`;
+    dropZone.classList.add("has-file");
+  };
+
+  const resetPdfPicker = () => {
+    pendingPdf = null;
+    pdfInput.value = "";
+    pdfLabel.textContent = DEFAULT_PDF_TEXT;
+    dropZone.classList.remove("has-file");
+  };
+
+  dropZone.addEventListener("click", () => pdfInput.click());
+  pdfInput.addEventListener("change", () => showPdfChoice(pdfInput.files[0]));
+  dropZone.addEventListener("dragover", (event) => {
+    event.preventDefault();
+    dropZone.classList.add("dragging");
+  });
+  dropZone.addEventListener("dragleave", () => dropZone.classList.remove("dragging"));
+  dropZone.addEventListener("drop", (event) => {
+    event.preventDefault();
+    dropZone.classList.remove("dragging");
+    showPdfChoice(event.dataTransfer.files[0]);
+  });
+
   $("exam-form").addEventListener("submit", async (event) => {
     event.preventDefault();
     try {
+      let pdfUrl = null;
+      if (pendingPdf) {
+        pdfLabel.textContent = "Đang tải file PDF lên...";
+        pdfUrl = await DB.uploadPdf(pendingPdf);
+      }
       const exam = {
         title: $("exam-title").value.trim(),
-        pdfUrl: $("exam-pdf").value.trim() || null,
+        pdfUrl,
         examPassword: $("exam-password").value.trim(),
         allowedSbds: parseSbdList($("exam-sbds").value),
+        durationMinutes: clampDuration($("exam-duration").value),
         answerKey: readKeyGrid("new"),
       };
       const examId = await DB.nextExamId();
       await DB.saveExam(examId, exam);
       event.target.reset();
+      resetPdfPicker();
       await refreshExams();
       alert(`Đã phát hành đề số ${examId}.`);
     } catch (error) {
       console.error(error);
+      pdfLabel.textContent = pendingPdf ? `📄 ${pendingPdf.name}` : DEFAULT_PDF_TEXT;
       alert(`Không tạo được đề: ${error.message}`);
     }
   });
@@ -272,6 +323,7 @@
   $("edit-form").addEventListener("submit", async (event) => {
     event.preventDefault();
     try {
+      await DB.updateExamSettings(editingExamId, { durationMinutes: clampDuration($("edit-duration").value) });
       await DB.updateExamKey(editingExamId, readKeyGrid("edit"));
       closeModal("edit-modal");
       await Promise.all([refreshExams(), refreshSubmissions()]);

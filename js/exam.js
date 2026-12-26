@@ -234,6 +234,27 @@
     }
   };
 
+  // ---------- Xem đề PDF ----------
+  // Nút "Xem đề thi" chỉ hiện khi đề có pdfUrl. Mở overlay và nạp file lúc bấm.
+  const setupPdfViewer = (examData) => {
+    if (!examData.pdfUrl) return;
+
+    const openButton = document.getElementById("pdf-open");
+    const overlay = document.getElementById("pdf-overlay");
+    const frame = document.getElementById("pdf-frame");
+    const closeButton = document.getElementById("pdf-close");
+
+    openButton.hidden = false;
+    openButton.addEventListener("click", () => {
+      if (!frame.src) frame.src = encodeURI(examData.pdfUrl);
+      overlay.classList.add("open");
+    });
+    closeButton.addEventListener("click", () => overlay.classList.remove("open"));
+    overlay.addEventListener("click", (event) => {
+      if (event.target === overlay) overlay.classList.remove("open");
+    });
+  };
+
   // ---------- Khởi động ----------
   const startExam = async () => {
     exam = await DB.getExam(examId);
@@ -243,6 +264,7 @@
     }
 
     buildSheet(exam, student);
+    setupPdfViewer(exam);
     submitButton.addEventListener("click", () => submitExam(false));
     sheet.addEventListener("input", scheduleDraftSave);
     sheet.addEventListener("change", scheduleDraftSave);

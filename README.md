@@ -40,4 +40,3 @@ pdfs/             file đề PDF
 - **Quy tắc bảo mật Firestore**: chế độ test cho phép bất kỳ ai đọc, ghi dữ liệu và hết hạn sau 30 ngày. Khi thi thật, hãy viết quy tắc hạn chế, và cân nhắc chấm điểm trên server để học sinh không thấy đáp án.
 - Mật khẩu admin và mật khẩu học sinh đều nằm trong dữ liệu phía trình duyệt, nên đây chỉ là rào chắn mức cơ bản.
 - Đồng hồ dùng giờ của máy thi để ghi mốc bắt đầu. Mốc này được lưu trên Firestore nên tải lại trang hoặc đổi thiết bị không làm đếm lại từ đầu.
-# vnistudy

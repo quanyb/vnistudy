@@ -22,10 +22,79 @@
       .timer-badge.warning {
         background: #dc3545;
       }
+      .pdf-toggle {
+        position: fixed;
+        top: 12px;
+        left: 16px;
+        background: #0d6efd;
+        color: #fff;
+        border: none;
+        font-weight: bold;
+        padding: 8px 14px;
+        border-radius: 6px;
+        cursor: pointer;
+        z-index: 1000;
+      }
+      .pdf-toggle[hidden] {
+        display: none;
+      }
+      .pdf-overlay {
+        position: fixed;
+        inset: 0;
+        background: rgba(0, 0, 0, 0.6);
+        display: none;
+        align-items: center;
+        justify-content: center;
+        z-index: 2000;
+      }
+      .pdf-overlay.open {
+        display: flex;
+      }
+      .pdf-panel {
+        background: #fff;
+        width: 92vw;
+        height: 92vh;
+        display: flex;
+        flex-direction: column;
+        border-radius: 6px;
+        overflow: hidden;
+      }
+      .pdf-head {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        padding: 8px 14px;
+        background: #212529;
+        color: #fff;
+      }
+      .pdf-head button {
+        background: #dc3545;
+        color: #fff;
+        border: none;
+        padding: 4px 12px;
+        border-radius: 4px;
+        cursor: pointer;
+      }
+      .pdf-panel iframe {
+        flex: 1;
+        width: 100%;
+        border: 0;
+      }
     </style>
   </head>
   <body>
     <div class="timer-badge" id="timer">--:--:--</div>
+    <button class="pdf-toggle" id="pdf-open" hidden>📄 Xem đề thi</button>
+
+    <div class="pdf-overlay" id="pdf-overlay">
+      <div class="pdf-panel">
+        <div class="pdf-head">
+          <span>Đề thi</span>
+          <button id="pdf-close">Đóng</button>
+        </div>
+        <iframe id="pdf-frame" title="Đề thi"></iframe>
+      </div>
+    </div>
 
     <div class="omr-sheet" id="omr" style="margin-bottom: 60px">
       <div class="corner-marker top-left"></div>

@@ -1,8 +1,9 @@
-// Đăng nhập. Học sinh lưu trong sessionStorage (đóng tab là hết phiên).
-// Admin chỉ cần nhớ đã nhập mật khẩu trong phiên này.
+// Đăng nhập. Phiên lưu trong sessionStorage (đóng tab là hết phiên).
+// Admin đăng nhập ở cùng trang với học sinh; role trong phiên quyết định quyền truy cập.
 
 const STUDENT_SESSION_KEY = "vni_student";
-const ADMIN_SESSION_KEY = "vni_admin";
+const ROLE_ADMIN = "admin";
+const ROLE_STUDENT = "student";
 
 function saveStudentSession(student) {
   sessionStorage.setItem(
@@ -11,7 +12,9 @@ function saveStudentSession(student) {
       username: student.username,
       name: student.name,
       sbd: student.sbd,
-      classCode: student.classCode,
+      classCode: student.classCode || "",
+      classCodes: studentClassCodes(student),
+      role: student.role === ROLE_ADMIN ? ROLE_ADMIN : ROLE_STUDENT,
     })
   );
 }
@@ -24,11 +27,11 @@ function getStudentSession() {
   }
 }
 
-// Trả về thông tin học sinh, hoặc chuyển về trang đăng nhập và trả về null.
+// Trả về thông tin người dùng đang đăng nhập, hoặc chuyển về trang đăng nhập và trả về null.
 function requireStudent() {
   const student = getStudentSession();
   if (!student) {
-    location.replace("index.html");
+    location.replace("index.html#login");
     return null;
   }
   return student;
@@ -39,15 +42,14 @@ function logoutStudent() {
   location.href = "index.html";
 }
 
-// Mở khu vực admin: hỏi mật khẩu một lần trong phiên.
+// Chỉ tài khoản admin được vào. Người khác bị đưa về trang chủ.
 function requireAdmin() {
-  if (sessionStorage.getItem(ADMIN_SESSION_KEY) === "1") return true;
-  const entered = prompt("Nhập mật khẩu admin:");
-  if (entered !== ADMIN_PASSWORD) {
-    alert("Sai mật khẩu admin.");
-    location.replace("index.html");
+  const user = requireStudent();
+  if (!user) return false;
+  if (user.role !== ROLE_ADMIN) {
+    alert("Khu vực này chỉ dành cho admin.");
+    location.replace("feed.html");
     return false;
   }
-  sessionStorage.setItem(ADMIN_SESSION_KEY, "1");
   return true;
 }

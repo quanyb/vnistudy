@@ -202,12 +202,13 @@
   };
 
   // ---------- Nộp bài ----------
-  const showResult = (score) => {
+  const showResult = (score, { scroll = true } = {}) => {
     document.getElementById("score-display").textContent = `${score} / 10 Điểm`;
     document.getElementById("summary-text").innerHTML =
       "<p class='text-success'><b>✓ Hệ thống đã ghi nhận bài làm.</b></p>";
-    document.getElementById("result-zone").style.display = "block";
-    document.getElementById("result-zone").scrollIntoView({ behavior: "smooth" });
+    const resultZone = document.getElementById("result-zone");
+    resultZone.style.display = "block";
+    if (scroll) resultZone.scrollIntoView({ behavior: "smooth" });
     statusBar.textContent = "Đã nộp bài.";
   };
 
@@ -224,7 +225,7 @@
     try {
       const answers = collectAnswers();
       const score = calculateScore(exam.answerKey, answers);
-      await DB.submitAttempt(key, answers, score);
+      await DB.submitAttempt(key, answers, score, collectDraft());
       showResult(score);
     } catch (error) {
       console.error(error);
@@ -287,9 +288,13 @@
     });
 
     if (attempt.submitted) {
-      statusBar.textContent = "Bạn đã nộp bài đề này rồi.";
-      submitButton.disabled = true;
-      showResult(attempt.score);
+      // Chế độ xem lại: hiện lại bài đã tô, khóa phiếu, không đếm giờ.
+      applyDraft(attempt.draft);
+      sheet.querySelectorAll("input").forEach((input) => (input.disabled = true));
+      submitButton.style.display = "none";
+      timerBadge.textContent = "ĐÃ NỘP";
+      showResult(attempt.score, { scroll: false });
+      statusBar.textContent = "Chế độ xem lại · Bài đã nộp, không thể sửa.";
       return;
     }
 

@@ -110,7 +110,7 @@
               <td>${esc(exam.id)}</td>
               <td><b>${esc(exam.title)}</b> <small class="text-muted">(${exam.durationMinutes ?? EXAM_DURATION_MINUTES} phút)</small></td>
               <td class="d-flex gap-1">
-                <button class="btn btn-warning btn-sm" data-action="edit-exam" data-id="${esc(exam.id)}">Sửa đáp án</button>
+                <button class="btn btn-warning btn-sm" data-action="edit-exam" data-id="${esc(exam.id)}">Sửa đề</button>
                 <button class="btn btn-danger btn-sm" data-action="delete-exam" data-id="${esc(exam.id)}">Xóa</button>
               </td>
             </tr>`
@@ -126,7 +126,7 @@
           .map(
             (student) => `
             <tr>
-              <td>${esc(student.classCode)}</td>
+              <td>${esc(studentClassCodes(student).join(", "))}</td>
               <td>${esc(student.name)}</td>
               <td><code>${esc(student.username)}</code></td>
               <td><code>${esc(student.sbd)}</code></td>
@@ -165,9 +165,13 @@
     const exam = examsById[examId];
     if (!exam) return;
     editingExamId = examId;
-    $("edit-title").textContent = `Sửa đáp án đề: ${exam.title}`;
-    fillKeyGrid("edit", exam.answerKey);
+    $("edit-title").textContent = `Sửa đề thi: ${exam.title}`;
+    $("edit-exam-title").value = exam.title ?? "";
     $("edit-duration").value = exam.durationMinutes ?? EXAM_DURATION_MINUTES;
+    $("edit-password").value = exam.examPassword ?? "";
+    $("edit-pdf-link").value = exam.pdfUrl ?? "";
+    $("edit-sbds").value = (exam.allowedSbds ?? []).join("\n");
+    fillKeyGrid("edit", exam.answerKey);
     openModal("edit-modal");
   };
 
@@ -250,12 +254,6 @@
     });
   });
 
-  $("admin-logout").addEventListener("click", (event) => {
-    event.preventDefault();
-    sessionStorage.removeItem(ADMIN_SESSION_KEY);
-    location.href = "index.html";
-  });
-
   // ---------- Link PDF từ Google Drive ----------
   // Chuyển link chia sẻ của Drive thành link xem trực tiếp để nhúng vào trang làm bài.
   const toDrivePreviewUrl = (link) => {
@@ -294,14 +292,23 @@
   $("edit-form").addEventListener("submit", async (event) => {
     event.preventDefault();
     try {
-      await DB.updateExamSettings(editingExamId, { durationMinutes: clampDuration($("edit-duration").value) });
+      const title = $("edit-exam-title").value.trim();
+      if (!title) throw new Error("Tên đề không được để trống.");
+      const pdfUrl = toDrivePreviewUrl($("edit-pdf-link").value);
+      await DB.updateExamSettings(editingExamId, {
+        title,
+        pdfUrl,
+        examPassword: $("edit-password").value.trim(),
+        allowedSbds: parseSbdList($("edit-sbds").value),
+        durationMinutes: clampDuration($("edit-duration").value),
+      });
       await DB.updateExamKey(editingExamId, readKeyGrid("edit"));
       closeModal("edit-modal");
       await Promise.all([refreshExams(), refreshSubmissions()]);
-      alert("Đã cập nhật đáp án và chấm lại toàn bộ bài nộp.");
+      alert("Đã cập nhật đề thi và chấm lại toàn bộ bài nộp.");
     } catch (error) {
       console.error(error);
-      alert(`Không cập nhật được đáp án: ${error.message}`);
+      alert(`Không cập nhật được đề: ${error.message}`);
     }
   });
 

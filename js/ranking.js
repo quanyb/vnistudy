@@ -1,9 +1,9 @@
 // Bảng xếp hạng: lấy các bài đã nộp, sắp theo điểm giảm dần.
 (() => {
-  const body = document.getElementById("ranking-body");
+  // Bảng xếp hạng chỉ dành cho người đã đăng nhập.
+  if (!requireStudent()) return;
 
-  const escapeHtml = (text) =>
-    String(text ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+  const body = document.getElementById("ranking-body");
 
   const renderRows = (submissions) => {
     if (!submissions.length) {

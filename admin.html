@@ -26,19 +26,27 @@
       }
     </style>
   </head>
-  <body>
-    <nav class="navbar navbar-dark bg-dark mb-4 shadow-sm">
-      <div class="container-fluid px-4">
-        <a class="navbar-brand brand" href="index.html">VniStudy</a>
-        <div class="navbar-nav ms-auto flex-row gap-3">
-          <a class="nav-link text-white" href="index.html">Trang đăng nhập</a>
-          <a class="nav-link text-white" href="ranking.html">Bảng xếp hạng</a>
-          <a class="nav-link text-white" href="#" id="admin-logout">Thoát admin</a>
-        </div>
-      </div>
-    </nav>
+  <body class="landing-body">
+    <div class="landing"><aside id="site-nav" data-active="admin"></aside><main class="landing-main">
 
     <div class="container-fluid px-4">
+      <div class="admin-hero mt-3">
+        <div>
+          <div class="admin-hero-kicker">Khu vực quản trị</div>
+          <h1 class="admin-hero-title">Bảng điều khiển VniStudy</h1>
+          <div class="admin-hero-sub">Quản lý đề thi, học sinh, bài nộp và trang chủ</div>
+        </div>
+      </div>
+      <div class="section-card mt-3">
+        <h2 class="h6 fw-bold">Trang chủ: đếm ngược kỳ thi</h2>
+        <p class="small text-muted mb-3">Thêm từng kỳ thi, chọn loại kỳ thi, ngày thi và kiểu màu hiển thị trên trang chủ.</p>
+        <div id="home-countdown-rows" class="mb-2"></div>
+        <div class="d-flex justify-content-between">
+          <button class="btn btn-sm btn-outline-secondary" id="home-countdown-add" type="button">+ Thêm kỳ thi</button>
+          <button class="btn btn-vni fw-bold" id="home-countdowns-save" type="button">Lưu đếm ngược</button>
+        </div>
+      </div>
+
       <div class="row">
         <!-- Cột trái: tạo đề và thêm học sinh -->
         <div class="col-xl-5">
@@ -161,11 +169,29 @@
     <!-- Modal sửa đáp án -->
     <div class="modal-backdrop-custom" id="edit-modal">
       <div class="modal-box">
-        <h2 class="h5 fw-bold" id="edit-title">Sửa đáp án</h2>
+        <h2 class="h5 fw-bold" id="edit-title">Sửa đề thi</h2>
         <form id="edit-form">
-          <div class="mb-3">
-            <label class="form-label fw-semibold">Thời gian làm bài (phút)</label>
-            <input type="number" class="form-control" id="edit-duration" min="1" max="300" required />
+          <div class="row g-2 mb-2">
+            <div class="col-md-8">
+              <label class="form-label fw-semibold">Tên đề thi</label>
+              <input type="text" class="form-control" id="edit-exam-title" required />
+            </div>
+            <div class="col-md-4">
+              <label class="form-label fw-semibold">Thời gian (phút)</label>
+              <input type="number" class="form-control" id="edit-duration" min="1" max="300" required />
+            </div>
+            <div class="col-md-6">
+              <label class="form-label fw-semibold">Mật khẩu đề (không bắt buộc)</label>
+              <input type="text" class="form-control" id="edit-password" />
+            </div>
+            <div class="col-md-6">
+              <label class="form-label fw-semibold">Link Google Drive của đề PDF</label>
+              <input type="text" class="form-control" id="edit-pdf-link" placeholder="https://drive.google.com/file/d/..." />
+            </div>
+            <div class="col-12">
+              <label class="form-label fw-semibold">Danh sách SBD được làm đề (mỗi dòng hoặc cách nhau bằng dấu phẩy)</label>
+              <textarea class="form-control font-monospace" id="edit-sbds" rows="3"></textarea>
+            </div>
           </div>
           <h3 class="h6 fw-bold">Phần I</h3>
           <div class="key-grid" id="edit-p1"></div>
@@ -190,12 +216,17 @@
       </div>
     </div>
 
+    </main></div>
+
     <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
     <script src="js/config.js"></script>
     <script src="js/scoring.js"></script>
     <script src="js/db.js"></script>
+    <script src="js/db-community.js"></script>
     <script src="js/auth.js"></script>
+    <script src="js/common.js"></script>
     <script src="js/admin.js"></script>
+    <script src="js/admin-home.js"></script>
   </body>
 </html>

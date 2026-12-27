@@ -11,7 +11,8 @@ const FIREBASE_CONFIG = {
   measurementId: "G-1H99SC97JH",
 };
 
-// Mật khẩu vào khu vực admin (giữ nguyên mật khẩu cũ của hệ thống).
+// Tài khoản admin đăng nhập ở trang đăng nhập chung cùng học sinh.
+const ADMIN_USERNAME = "admin";
 const ADMIN_PASSWORD = "vani123";
 
 // Thời gian làm bài, tính bằng phút.

@@ -4,26 +4,32 @@
   if (!student) return;
 
   document.getElementById("welcome").textContent =
-    `Xin chào ${student.name} · Mã lớp: ${student.classCode || "—"} · SBD: ${student.sbd}`;
-  document.getElementById("logout-link").addEventListener("click", (event) => {
-    event.preventDefault();
-    logoutStudent();
-  });
-
+    `Xin chào ${student.name} · Mã lớp: ${studentClassCodes(student).join(", ") || "—"} · SBD: ${student.sbd}`;
   const listBox = document.getElementById("exam-list");
 
   // Trả về thông báo lỗi, hoặc chuỗi rỗng nếu học sinh được vào đề.
-  const checkAccess = (exam, password, attempt) => {
+  const checkAccess = (exam, password) => {
     if (exam.allowedSbds?.length && !exam.allowedSbds.includes(student.sbd)) {
       return `SBD ${student.sbd} không nằm trong danh sách dự thi của đề này.`;
     }
     if (exam.examPassword && password !== exam.examPassword) {
       return "Sai mật khẩu kỳ thi.";
     }
-    if (attempt?.submitted) {
-      return "Bạn đã nộp bài đề này rồi!";
-    }
     return "";
+  };
+
+  const openExam = (exam) => {
+    sessionStorage.setItem(`vni_exam_ok_${exam.id}`, "1");
+    location.href = `exam.html?id=${encodeURIComponent(exam.id)}`;
+  };
+
+  // Đề đã nộp: chỉ mở để xem lại (không cần mật khẩu, vì bài làm gắn với SBD này).
+  const markSubmitted = (card, exam) => {
+    const startButton = card.querySelector(".start-btn");
+    const passwordInput = card.querySelector(".pwd-input");
+    if (passwordInput) passwordInput.hidden = true;
+    startButton.textContent = "Xem lại bài";
+    startButton.classList.replace("btn-vni", "btn-outline-secondary");
   };
 
   const renderExam = (exam) => {
@@ -45,13 +51,17 @@
       button.disabled = true;
       try {
         const attempt = await DB.getAttempt(attemptKey(student.sbd, exam.id));
-        const error = checkAccess(exam, password, attempt);
+        if (attempt?.submitted) {
+          markSubmitted(card, exam);
+          openExam(exam);
+          return;
+        }
+        const error = checkAccess(exam, password);
         if (error) {
           alert(error);
           return;
         }
-        sessionStorage.setItem(`vni_exam_ok_${exam.id}`, "1");
-        location.href = `exam.html?id=${encodeURIComponent(exam.id)}`;
+        openExam(exam);
       } catch (err) {
         console.error(err);
         alert("Không kiểm tra được đề. Thử lại sau.");
@@ -60,11 +70,15 @@
       }
     });
 
+    // Hiện nút "Xem lại bài" ngay từ đầu nếu học sinh đã nộp đề này.
+    DB.getAttempt(attemptKey(student.sbd, exam.id))
+      .then((attempt) => {
+        if (attempt?.submitted) markSubmitted(card, exam);
+      })
+      .catch((error) => console.error(error));
+
     return card;
   };
-
-  const escapeHtml = (text) =>
-    String(text).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 
   DB.listExams()
     .then((exams) => {

@@ -12,6 +12,12 @@ if (FIREBASE_CONFIG.projectId.startsWith("YOUR_")) {
 firebase.initializeApp(FIREBASE_CONFIG);
 const firestore = firebase.firestore();
 
+// Danh sách mã lớp của học sinh. Hồ sơ cũ chỉ có classCode (một lớp), hồ sơ mới có classCodes (nhiều lớp).
+function studentClassCodes(student) {
+  if (Array.isArray(student?.classCodes)) return student.classCodes.filter(Boolean);
+  return student?.classCode ? [student.classCode] : [];
+}
+
 function attemptKey(sbd, examId) {
   return `${sbd}_${examId}`;
 }
@@ -89,6 +95,11 @@ const DB = {
     return doc.exists ? { id: doc.id, ...doc.data() } : null;
   },
 
+  // Học sinh tự cập nhật năm sinh và trường trong hồ sơ.
+  updateStudentProfile(username, profile) {
+    return firestore.collection("students").doc(username).update(profile);
+  },
+
   async findStudentBySbd(sbd) {
     const snapshot = await firestore.collection("students").where("sbd", "==", sbd).limit(1).get();
     return snapshot.empty ? null : snapshot.docs[0].data();
@@ -140,13 +151,14 @@ const DB = {
   },
 
   // Ném lỗi nếu bài đã được nộp trước đó.
-  submitAttempt(key, answers, score) {
+  submitAttempt(key, answers, score, draft) {
     const ref = firestore.collection("attempts").doc(key);
     return firestore.runTransaction(async (transaction) => {
       const existing = await transaction.get(ref);
       if (!existing.exists) throw new Error("Không tìm thấy bài thi.");
       if (existing.data().submitted) throw new Error("Bạn đã nộp bài đề này rồi!");
-      transaction.update(ref, { submitted: true, answers, score, submittedAt: Date.now() });
+      // Lưu kèm nháp để trang xem lại hiện đúng những gì học sinh đã tô, kể cả ô vừa sửa sát lúc nộp.
+      transaction.update(ref, { submitted: true, answers, score, draft, submittedAt: Date.now() });
       return score;
     });
   },

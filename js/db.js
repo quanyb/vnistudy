@@ -18,6 +18,12 @@ function studentClassCodes(student) {
   return student?.classCode ? [student.classCode] : [];
 }
 
+// Danh sách lớp đang gắn đề. Đề cũ chỉ có classCode (một lớp), đề mới có classCodes (nhiều lớp).
+function examClassCodes(exam) {
+  if (Array.isArray(exam?.classCodes)) return exam.classCodes.filter(Boolean);
+  return exam?.classCode ? [exam.classCode] : [];
+}
+
 function attemptKey(sbd, examId) {
   return `${sbd}_${examId}`;
 }

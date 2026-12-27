@@ -46,10 +46,25 @@ const setupClassExams = ({ code, student, isManager, container, members }) => {
       </div>`
     : "";
 
+  const isAdminUser = student.role === ROLE_ADMIN;
+
+  // Chỉ admin: gắn đề đã tạo sẵn ngoài lớp vào lớp này.
+  const attachSection = isManager && isAdminUser
+    ? `
+      <div class="section-card">
+        <h2 class="h6 fw-bold">Thêm đề có sẵn vào lớp</h2>
+        <p class="small text-muted mb-2">Chọn đề đã tạo ngoài lớp để hiện trong tab này. Học sinh trong lớp sẽ được thêm vào danh sách làm đề (nếu đề đang giới hạn SBD).</p>
+        <div id="cx-attach-list" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:4px;max-height:260px;overflow:auto;border:1px solid #e2e8f0;border-radius:10px;padding:8px"></div>
+        <div class="text-end mt-2">
+          <button class="btn btn-vni fw-bold" id="cx-attach-save" disabled>Thêm vào lớp</button>
+        </div>
+      </div>`
+    : "";
+
   const managerHeader = isManager
     ? '<h2 class="h6 fw-bold mt-3 mb-2">Quản lý đề thi của lớp</h2><p class="small text-muted mb-2">Bấm "Sửa đề" để đổi link PDF, thời gian, mật khẩu hoặc danh sách học sinh được làm đề.</p>'
     : "";
-  container.innerHTML = `${composer}${managerHeader}<div id="cx-list"></div>`;
+  container.innerHTML = `${composer}${attachSection}${managerHeader}<div id="cx-list"></div>`;
   const listBox = container.querySelector("#cx-list");
 
   const renderExam = (exam) => `
@@ -61,6 +76,7 @@ const setupClassExams = ({ code, student, isManager, container, members }) => {
       <div class="d-flex gap-2">
         <a class="btn btn-sm btn-outline-primary rounded-pill" href="home.html">Vào Kiểm tra</a>
         ${isManager ? `<button class="btn btn-sm btn-outline-secondary rounded-pill cx-edit" data-id="${escapeHtml(exam.id)}">Sửa đề</button>` : ""}
+        ${isAdminUser && isManager ? `<button class="btn btn-sm btn-outline-secondary rounded-pill cx-detach" data-id="${escapeHtml(exam.id)}">Gỡ khỏi lớp</button>` : ""}
         ${isManager ? `<button class="btn btn-sm btn-outline-danger cx-delete" data-id="${escapeHtml(exam.id)}">Xóa</button>` : ""}
       </div>
     </div>`;
@@ -70,6 +86,28 @@ const setupClassExams = ({ code, student, isManager, container, members }) => {
     listBox.innerHTML = exams.length
       ? exams.map(renderExam).join("")
       : '<p class="text-center text-muted">Lớp chưa có bài kiểm tra nào.</p>';
+  };
+
+  // Đề chưa thuộc lớp này, để admin chọn gắn vào.
+  const loadAttachable = async () => {
+    const attachBox = container.querySelector("#cx-attach-list");
+    const saveButton = container.querySelector("#cx-attach-save");
+    const all = await DB.listExams();
+    const candidates = all
+      .filter((exam) => !examClassCodes(exam).includes(code))
+      .sort((a, b) => Number(b.id) - Number(a.id));
+    attachBox.innerHTML = candidates.length
+      ? candidates
+          .map(
+            (exam) => `
+              <label style="display:flex;gap:8px;align-items:center;font-size:14px;padding:4px 6px;border-radius:8px;cursor:pointer">
+                <input type="checkbox" class="cx-attach-pick" value="${escapeHtml(exam.id)}" />
+                <span>${escapeHtml(exam.title)} <span class="text-muted">(mã đề ${escapeHtml(exam.id)})</span></span>
+              </label>`
+          )
+          .join("")
+      : '<p class="text-muted small mb-0">Không có đề nào để thêm.</p>';
+    saveButton.disabled = true;
   };
 
   // Hộp thoại sửa đề: tên, thời gian, mật khẩu, link PDF và danh sách học sinh được làm đề.
@@ -209,6 +247,46 @@ const setupClassExams = ({ code, student, isManager, container, members }) => {
       await DB.deleteExam(deleteButton.dataset.id).catch((error) => alert(error.message));
       await loadExams();
     });
+  }
+
+  if (isManager && isAdminUser) {
+    const attachBox = container.querySelector("#cx-attach-list");
+    const attachSave = container.querySelector("#cx-attach-save");
+
+    attachBox.addEventListener("change", () => {
+      attachSave.disabled = !attachBox.querySelector(".cx-attach-pick:checked");
+    });
+
+    attachSave.addEventListener("click", async () => {
+      const ids = [...attachBox.querySelectorAll(".cx-attach-pick:checked")].map((box) => box.value);
+      if (!ids.length) return;
+      if (!confirm(`Thêm ${ids.length} đề vào lớp ${code}?`)) return;
+      attachSave.disabled = true;
+      try {
+        await DB.addExamsToClass(ids, code, members.map((member) => member.sbd));
+        await loadExams();
+        await loadAttachable();
+      } catch (error) {
+        console.error(error);
+        alert(`Không thêm được đề: ${error.message}`);
+        attachSave.disabled = false;
+      }
+    });
+
+    listBox.addEventListener("click", async (event) => {
+      const button = event.target.closest(".cx-detach");
+      if (!button) return;
+      if (!confirm("Gỡ đề này khỏi lớp? Đề vẫn được giữ ở trang Kiểm tra.")) return;
+      try {
+        await DB.removeExamFromClass(button.dataset.id, code);
+        await loadExams();
+        await loadAttachable();
+      } catch (error) {
+        alert(`Không gỡ được đề: ${error.message}`);
+      }
+    });
+
+    loadAttachable().catch((error) => console.error(error));
   }
 
   loadExams().catch((error) => {

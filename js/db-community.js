@@ -204,9 +204,44 @@ Object.assign(DB, {
   },
 
   // ---- Bài kiểm tra của lớp (đề có trường classCode) ----
+  // Đề thuộc lớp: đề do giáo viên tạo cho lớp, hoặc đề admin đã gắn vào lớp.
   async listClassExams(classCode) {
-    const snapshot = await firestore.collection("exams").where("classCode", "==", classCode).get();
-    return snapshotToList(snapshot).sort((a, b) => Number(a.id) - Number(b.id));
+    const snapshot = await firestore.collection("exams").get();
+    return snapshotToList(snapshot)
+      .filter((exam) => examClassCodes(exam).includes(classCode))
+      .sort((a, b) => Number(a.id) - Number(b.id));
+  },
+
+  // Gắn đề có sẵn vào lớp. Nếu đề đang giới hạn SBD thì thêm học sinh của lớp vào danh sách đó.
+  // Đề không giới hạn SBD (danh sách rỗng) giữ nguyên là mở cho tất cả.
+  async addExamsToClass(examIds, classCode, memberSbds) {
+    await Promise.all(
+      examIds.map((examId) => {
+        const ref = firestore.collection("exams").doc(String(examId));
+        return firestore.runTransaction(async (transaction) => {
+          const existing = await transaction.get(ref);
+          if (!existing.exists) throw new Error(`Không tìm thấy đề ${examId}.`);
+          const data = existing.data();
+          const codes = [...new Set([...examClassCodes(data), classCode])];
+          const changes = { classCodes: codes, classCode: codes[0] };
+          if (data.allowedSbds?.length) {
+            changes.allowedSbds = [...new Set([...data.allowedSbds, ...memberSbds])];
+          }
+          transaction.update(ref, changes);
+        });
+      })
+    );
+  },
+
+  // Gỡ đề khỏi lớp. Đề vẫn tồn tại và vẫn gắn với các lớp khác (nếu có).
+  removeExamFromClass(examId, classCode) {
+    const ref = firestore.collection("exams").doc(String(examId));
+    return firestore.runTransaction(async (transaction) => {
+      const existing = await transaction.get(ref);
+      if (!existing.exists) throw new Error("Không tìm thấy đề.");
+      const codes = examClassCodes(existing.data()).filter((code) => code !== classCode);
+      transaction.update(ref, { classCodes: codes, classCode: codes[0] || "" });
+    });
   },
 
   // ---- Cài đặt lớp: avatar, giáo viên ----

@@ -27,7 +27,7 @@
         <li class="nav-item"><button class="nav-link" data-tab="lesson">Buổi học</button></li>
         <li class="nav-item"><button class="nav-link" data-tab="exam">Bài kiểm tra</button></li>
         <li class="nav-item"><button class="nav-link" data-tab="chat">Chat lớp</button></li>
-        <li class="nav-item"><button class="nav-link" data-tab="ranking">Bảng xếp hạng</button></li>
+        <li class="nav-item" data-manager-only hidden><button class="nav-link" data-tab="ranking">Bảng xếp hạng</button></li>
         <li class="nav-item" data-manager-only hidden><button class="nav-link" data-tab="roster">Danh sách lớp</button></li>
         <li class="nav-item" data-manager-only hidden><button class="nav-link" data-tab="settings">Cài đặt</button></li>
       </ul>
@@ -58,7 +58,7 @@
         </div>
       </div>
 
-      <div data-panel="ranking" hidden><div id="ranking-area"></div></div>
+      <div data-panel="ranking" hidden data-manager-only><div id="ranking-area"></div></div>
 
       <div data-panel="roster" hidden data-manager-only>
         <div class="section-card">

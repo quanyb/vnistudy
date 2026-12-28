@@ -281,8 +281,9 @@
       setupLessons({ code, student, isManager, container: document.getElementById("lesson-area") });
       setupClassExams({ code, student, isManager, container: document.getElementById("exam-area"), members: students });
       setupChat();
-      setupClassRanking({ code, container: document.getElementById("ranking-area"), isManager });
+      // Bảng xếp hạng chỉ dành cho admin và giáo viên của lớp.
       if (isManager) {
+        setupClassRanking({ code, container: document.getElementById("ranking-area"), isManager });
         renderRoster(students);
         document.getElementById("roster-body").addEventListener("click", async (event) => {
           const button = event.target.closest(".roster-remove");

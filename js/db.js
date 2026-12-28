@@ -18,6 +18,26 @@ function studentClassCodes(student) {
   return student?.classCode ? [student.classCode] : [];
 }
 
+// Các trường hồ sơ. Học sinh và giáo viên có bộ trường khác nhau.
+const PROFILE_FIELDS = {
+  student: [
+    { key: "birthYear", label: "Năm sinh", type: "number", placeholder: "Ví dụ: 2008" },
+    { key: "school", label: "Trường", type: "text", placeholder: "Tên trường đang học", maxLength: 120 },
+  ],
+  teacher: [
+    { key: "subject", label: "Môn giảng dạy", type: "text", placeholder: "Ví dụ: Toán, Ngữ văn", maxLength: 80 },
+    { key: "workplace", label: "Trường công tác", type: "text", placeholder: "Tên trường hoặc trung tâm", maxLength: 120 },
+    { key: "bio", label: "Giới thiệu", type: "textarea", placeholder: "Vài dòng giới thiệu về bạn", maxLength: 500 },
+  ],
+};
+
+const profileFieldsFor = (person) => PROFILE_FIELDS[person?.isTeacher ? "teacher" : "student"];
+
+// Lớp public: học sinh khác có thể tự tham gia. Lớp cũ không ghi visibility được coi là private.
+function isPublicClass(cls) {
+  return cls?.visibility === "public";
+}
+
 // Danh sách lớp đang gắn đề. Đề cũ chỉ có classCode (một lớp), đề mới có classCodes (nhiều lớp).
 function examClassCodes(exam) {
   if (Array.isArray(exam?.classCodes)) return exam.classCodes.filter(Boolean);
@@ -99,6 +119,11 @@ const DB = {
   async getStudent(username) {
     const doc = await firestore.collection("students").doc(username).get();
     return doc.exists ? { id: doc.id, ...doc.data() } : null;
+  },
+
+  // Admin cấp hoặc gỡ quyền giáo viên (được gửi yêu cầu mở lớp).
+  setTeacherFlag(username, isTeacher) {
+    return firestore.collection("students").doc(username).update({ isTeacher });
   },
 
   // Học sinh tự cập nhật năm sinh và trường trong hồ sơ.

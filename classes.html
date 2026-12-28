@@ -16,11 +16,17 @@
       <div id="create-class" class="section-card mb-3" hidden>
         <h2 class="h6 fw-bold mb-3">Tạo lớp mới</h2>
         <div class="row g-2">
-          <div class="col-md-4">
+          <div class="col-md-3">
             <input type="text" class="form-control" id="new-class-code" placeholder="Mã lớp (ví dụ 12A1)" />
           </div>
-          <div class="col-md-6">
+          <div class="col-md-4">
             <input type="text" class="form-control" id="new-class-name" placeholder="Tên lớp hiển thị" />
+          </div>
+          <div class="col-md-3">
+            <select class="form-select" id="new-class-visibility" title="Kiểu lớp">
+              <option value="private">Riêng tư (chỉ thêm học sinh)</option>
+              <option value="public">Công khai (học sinh tự tham gia)</option>
+            </select>
           </div>
           <div class="col-md-2">
             <button class="btn btn-vni w-100 fw-bold" id="create-class-btn">Tạo lớp</button>
@@ -28,8 +34,57 @@
         </div>
       </div>
 
+      <div id="request-class" class="section-card mb-3" hidden>
+        <h2 class="h6 fw-bold mb-1">Yêu cầu mở lớp mới</h2>
+        <p class="small text-muted mb-3">Lớp sẽ được mở sau khi admin duyệt. Bạn là giáo viên phụ trách lớp này.</p>
+        <div class="row g-2">
+          <div class="col-md-3">
+            <input type="text" class="form-control" id="request-class-code" placeholder="Mã lớp (ví dụ 12A1)" />
+          </div>
+          <div class="col-md-4">
+            <input type="text" class="form-control" id="request-class-name" placeholder="Tên lớp hiển thị" />
+          </div>
+          <div class="col-md-3">
+            <select class="form-select" id="request-class-visibility" title="Kiểu lớp">
+              <option value="private">Riêng tư (chỉ thêm học sinh)</option>
+              <option value="public">Công khai (học sinh tự tham gia)</option>
+            </select>
+          </div>
+          <div class="col-md-2">
+            <button class="btn btn-vni w-100 fw-bold" id="request-class-btn">Gửi yêu cầu</button>
+          </div>
+        </div>
+      </div>
+
+      <div id="pending-classes" class="section-card mb-3" hidden>
+        <h2 class="h6 fw-bold mb-3">Yêu cầu mở lớp chờ duyệt</h2>
+        <div id="pending-list"></div>
+      </div>
+
+      <h2 class="h5 fw-bold mt-4 mb-3">Lớp của bạn</h2>
       <div id="class-list" class="row g-3">
         <p class="text-muted text-center">Đang tải danh sách lớp...</p>
+      </div>
+
+      <div id="open-section" hidden>
+        <button type="button" class="section-toggle btn p-0 border-0 bg-transparent d-flex align-items-center gap-2 mt-5 mb-1" data-target="open-list">
+          <span class="section-caret" style="display:inline-block;transition:transform .2s">▼</span>
+          <span class="h5 fw-bold mb-0">Các lớp đang mở</span>
+        </button>
+        <p class="small text-muted mb-3">Lớp công khai, bạn có thể tự tham gia.</p>
+        <div id="open-list" class="row g-3">
+          <p class="text-muted text-center">Đang tải...</p>
+        </div>
+      </div>
+
+      <div id="hidden-section" hidden>
+        <button type="button" class="section-toggle btn p-0 border-0 bg-transparent d-flex align-items-center gap-2 mt-5 mb-1" data-target="hidden-list" data-start-collapsed="1">
+          <span class="section-caret" style="display:inline-block;transition:transform .2s">▼</span>
+          <span class="h5 fw-bold mb-0">Các lớp đã ẩn và đóng</span>
+          <span class="badge rounded-pill bg-secondary" id="hidden-count">0</span>
+        </button>
+        <p class="small text-muted mb-3">Lớp bạn đã ẩn hoặc đã đến ngày đóng. Bấm ⋮ trên lớp để bỏ ẩn.</p>
+        <div id="hidden-list" class="row g-3" hidden></div>
       </div>
     </div>
 

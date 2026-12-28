@@ -67,21 +67,25 @@
     const done = !!item.done?.[student.username];
     const doneCount = Object.keys(item.done || {}).length;
     const link = safeHttpUrl(item.link);
+    // Gọn: dòng 1 là nội dung (bấm vào để mở tài liệu), dòng 2 là lúc đăng.
+    const title = escapeHtml(item.title);
+    const titleHtml = link
+      ? `<a class="fw-bold text-decoration-none assignment-title" href="${escapeHtml(link)}" target="_blank" rel="noopener">${title}</a>`
+      : `<div class="fw-bold">${title}</div>`;
+    const managerButtons = isManager
+      ? '<button class="btn btn-sm btn-outline-primary assignment-edit">Sửa</button><button class="btn btn-sm btn-outline-danger assignment-delete">Xóa</button>'
+      : "";
+    const countText = isManager ? ` · ${doneCount} học sinh đã đánh dấu` : "";
     return `
-      <div class="post-card" data-id="${item.id}">
-        <div class="d-flex justify-content-between align-items-start gap-2">
-          <div>
-            <div class="fw-bold">${escapeHtml(item.title)}</div>
-            <div class="small text-muted">${escapeHtml(item.authorName)} · ${formatDateTime(item.createdAt)}</div>
-          </div>
-          ${isManager ? '<div class="d-flex gap-2"><button class="btn btn-sm btn-outline-primary assignment-edit">Sửa</button><button class="btn btn-sm btn-outline-danger assignment-delete">Xóa</button></div>' : ""}
+      <div class="post-card assignment-row d-flex justify-content-between align-items-start gap-3 py-2" data-id="${item.id}">
+        <div class="min-w-0">
+          ${titleHtml}
+          <div class="small text-muted">${formatDateTime(item.createdAt)}${countText}</div>
         </div>
-        ${link ? `<a class="d-inline-block mt-2" href="${escapeHtml(link)}" target="_blank" rel="noopener">📎 Mở tài liệu</a>` : ""}
-        <div class="form-check mt-3">
-          <input class="form-check-input assignment-done" type="checkbox" id="done-${item.id}" ${done ? "checked" : ""} />
-          <label class="form-check-label" for="done-${item.id}">Tôi đã làm bài này</label>
+        <div class="d-flex align-items-center gap-2 flex-shrink-0">
+          ${managerButtons}
+          <input class="form-check-input assignment-done m-0" type="checkbox" title="Tôi đã làm bài này" aria-label="Tôi đã làm bài này" ${done ? "checked" : ""} />
         </div>
-        ${isManager ? `<div class="small text-muted mt-1">${doneCount} học sinh đã đánh dấu</div>` : ""}
       </div>`;
   };
 
@@ -245,9 +249,22 @@
   };
 
   // ---------- Danh sách lớp (admin, giáo viên) ----------
-  const renderRoster = (students) => {
+  // Giáo viên phụ trách luôn ở dòng đầu, rồi đến học sinh.
+  const renderRoster = (students, teacherDoc, cls) => {
     const body = document.getElementById("roster-body");
-    body.innerHTML = students.length
+    const teacherRow = cls?.teacher
+      ? `
+        <tr class="table-warning">
+          <td class="text-center"><span class="badge rounded-pill" style="background:#1f2a44">GV</span></td>
+          <td class="fw-semibold">${escapeHtml(teacherDoc?.name || cls.teacherName || cls.teacher)}</td>
+          <td class="font-monospace">${escapeHtml(teacherDoc?.sbd || "—")}</td>
+          <td>${escapeHtml(cls.teacher)}</td>
+          <td>—</td>
+          <td>${escapeHtml(teacherDoc?.workplace || "—")}</td>
+          <td class="text-center small text-muted">Giáo viên phụ trách</td>
+        </tr>`
+      : "";
+    body.innerHTML = teacherRow + (students.length
       ? students
           .map(
             (member, index) => `
@@ -262,13 +279,24 @@
               </tr>`
           )
           .join("")
-      : '<tr><td colspan="7" class="text-center text-muted py-3">Chưa có học sinh nào thuộc lớp này.</td></tr>';
+      : '<tr><td colspan="7" class="text-center text-muted py-3">Chưa có học sinh nào thuộc lớp này.</td></tr>');
   };
 
   // ---------- Khởi động ----------
   loadClassState()
     .then(({ cls, members }) => {
       const isManager = canManageClass(student, cls);
+      // Lớp đang chờ admin duyệt chỉ hiện với admin và giáo viên phụ trách.
+      if (cls?.status === "pending" && !isManager) {
+        document.getElementById("class-title").textContent = "Lớp chưa được mở";
+        return;
+      }
+      // Lớp chỉ vào được khi đã tham gia (lớp công khai thì tự tham gia ở trang Lớp học).
+      const isMember = members.some((member) => member.username === student.username);
+      if (!isManager && !isMember) {
+        document.getElementById("class-title").textContent = "Bạn chưa tham gia lớp này";
+        return;
+      }
       // Học sinh trong lớp là các tài khoản khác giáo viên phụ trách.
       const students = members.filter((member) => member.username !== cls?.teacher);
 
@@ -284,7 +312,8 @@
       // Bảng xếp hạng chỉ dành cho admin và giáo viên của lớp.
       if (isManager) {
         setupClassRanking({ code, container: document.getElementById("ranking-area"), isManager });
-        renderRoster(students);
+        (cls?.teacher ? DB.getStudent(cls.teacher).catch(() => null) : Promise.resolve(null))
+          .then((teacherDoc) => renderRoster(students, teacherDoc, cls));
         document.getElementById("roster-body").addEventListener("click", async (event) => {
           const button = event.target.closest(".roster-remove");
           if (!button) return;

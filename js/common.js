@@ -22,6 +22,43 @@ const formatDate = (isoDate) => {
 };
 
 // Dòng hiển thị thời gian lớp, ví dụ "Mở lớp 01/09/2026 · Đóng lớp 30/06/2027".
+// Ô nhập theo bộ trường hồ sơ (PROFILE_FIELDS). Mỗi ô có id dạng `${prefix}-${key}`.
+const profileInputsHtml = (fields, values, prefix) =>
+  fields
+    .map((field) => {
+      const id = `${prefix}-${field.key}`;
+      const value = values?.[field.key] ?? "";
+      const control =
+        field.type === "textarea"
+          ? `<textarea class="form-control" id="${id}" rows="3" maxlength="${field.maxLength || 500}" placeholder="${escapeHtml(field.placeholder || "")}">${escapeHtml(value)}</textarea>`
+          : `<input type="${field.type}" class="form-control" id="${id}" ${field.maxLength ? `maxlength="${field.maxLength}"` : ""} ${field.type === "number" ? 'min="1950" max="2100"' : ""} value="${escapeHtml(value)}" placeholder="${escapeHtml(field.placeholder || "")}" />`;
+      return `
+        <div class="col-sm-6">
+          <label class="form-label small text-muted mb-1" for="${id}">${escapeHtml(field.label)}</label>
+          ${control}
+        </div>`;
+    })
+    .join("");
+
+// Đọc và kiểm tra giá trị từ các ô nhập. Trả về null nếu có lỗi (và đã báo cho người dùng).
+const readProfileInputs = (root, fields, prefix) => {
+  const result = {};
+  for (const field of fields) {
+    const raw = root.querySelector(`#${prefix}-${field.key}`)?.value.trim() ?? "";
+    if (field.type === "number") {
+      const year = raw ? Number(raw) : null;
+      if (year !== null && (!Number.isInteger(year) || year < 1950 || year > 2100)) {
+        alert("Năm sinh không hợp lệ (từ 1950 đến 2100).");
+        return null;
+      }
+      result[field.key] = year;
+    } else {
+      result[field.key] = raw;
+    }
+  }
+  return result;
+};
+
 const classDatesText = (cls) => {
   const open = formatDate(cls?.openDate);
   const close = formatDate(cls?.closeDate);
@@ -46,6 +83,9 @@ const toDirectImageUrl = (url) => {
 // Quyền quản lý lớp: admin, hoặc giáo viên được admin chỉ định cho lớp đó.
 const canManageClass = (user, cls) =>
   user?.role === ROLE_ADMIN || (!!cls?.teacher && cls.teacher === user?.username);
+
+// Giáo viên (do admin cấp) được gửi yêu cầu mở lớp.
+const canRequestClass = (user) => user?.isTeacher === true;
 
 const NAV_ITEMS = [
   { key: "feed", label: "Trang chủ", href: "feed.html", icon: "🏠" },
@@ -88,3 +128,23 @@ const renderNav = () => {
 };
 
 renderNav();
+
+// Chuyển trang mượt: nội dung mờ đi rồi mới tải trang mới (chỉ với liên kết nội bộ).
+document.addEventListener("click", (event) => {
+  if (event.defaultPrevented || event.button !== 0) return;
+  if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+  const link = event.target.closest("a[href]");
+  if (!link || (link.target && link.target !== "_self")) return;
+  const href = link.getAttribute("href");
+  if (!href || href.startsWith("#") || /^(https?:|mailto:|tel:)/i.test(href)) return;
+  event.preventDefault();
+  document.body.classList.add("page-leaving");
+  setTimeout(() => {
+    location.href = link.href;
+  }, 160);
+});
+
+// Khi quay lại bằng nút Back, bỏ trạng thái mờ đi.
+window.addEventListener("pageshow", () => {
+  document.body.classList.remove("page-leaving");
+});

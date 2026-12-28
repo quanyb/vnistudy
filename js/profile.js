@@ -1,58 +1,54 @@
-// Hồ sơ học sinh: tên, SBD, năm sinh, trường và các lớp đang học.
-// Học sinh tự sửa năm sinh và trường; tên và SBD do admin cấp.
+// Hồ sơ. Học sinh: năm sinh, trường và các lớp đang học.
+// Giáo viên: môn giảng dạy, trường công tác, giới thiệu và các lớp phụ trách.
+// Admin sửa hồ sơ của học sinh và giáo viên ở trang Admin.
 (() => {
   const student = requireStudent();
   if (!student) return;
 
   const card = document.getElementById("profile-card");
   const classesBox = document.getElementById("profile-classes");
+  const pageTitle = document.getElementById("profile-title");
 
   if (student.role === ROLE_ADMIN) {
-    card.innerHTML = '<p class="text-muted mb-0">Tài khoản admin không có hồ sơ học sinh.</p>';
+    card.innerHTML = '<p class="text-muted mb-0">Tài khoản admin không có hồ sơ học sinh hay giáo viên. Sửa hồ sơ người khác ở trang Admin.</p>';
     classesBox.innerHTML = '<p class="text-muted mb-0">Admin quản lý tất cả các lớp ở mục Lớp học.</p>';
     return;
   }
 
-  const renderCard = (profile) => {
-    card.innerHTML = `
-      <div class="row g-3 mb-3">
-        <div class="col-sm-6">
-          <div class="small text-muted">Họ và tên</div>
+  // Thẻ đầu hồ sơ: giáo viên màu xanh navy, học sinh màu cam.
+  const headHtml = (profile, teacher) => {
+    const band = teacher
+      ? "linear-gradient(135deg, #1f2a44 0%, #3b4f7a 100%)"
+      : "linear-gradient(135deg, #ff6600 0%, #ffb27a 100%)";
+    const roleBadge = teacher
+      ? '<span class="badge rounded-pill" style="background: #1f2a44">👩‍🏫 Giáo viên</span>'
+      : '<span class="badge rounded-pill text-bg-warning">🎓 Học sinh</span>';
+    return `
+      <div class="rounded-3 p-3 mb-3 text-white d-flex align-items-center gap-3" style="background: ${band}">
+        <div class="rounded-circle bg-white d-flex align-items-center justify-content-center fw-bold fs-4" style="width: 56px; height: 56px; color: ${teacher ? "#1f2a44" : "#ff6600"}">${escapeHtml((profile.name || "?").charAt(0).toUpperCase())}</div>
+        <div class="flex-grow-1">
           <div class="fw-bold fs-5">${escapeHtml(profile.name)}</div>
+          <div class="small opacity-75">SBD ${escapeHtml(profile.sbd)} · ${escapeHtml(profile.username)}</div>
         </div>
-        <div class="col-sm-3">
-          <div class="small text-muted">SBD</div>
-          <div class="font-monospace">${escapeHtml(profile.sbd)}</div>
-        </div>
-        <div class="col-sm-3">
-          <div class="small text-muted">Tên tài khoản</div>
-          <div class="font-monospace">${escapeHtml(profile.username)}</div>
-        </div>
-      </div>
-      <div class="row g-2">
-        <div class="col-sm-4">
-          <label class="form-label small text-muted mb-1" for="profile-birth-year">Năm sinh</label>
-          <input type="number" class="form-control" id="profile-birth-year" min="1950" max="2100" value="${escapeHtml(profile.birthYear ?? "")}" placeholder="Ví dụ: 2008" />
-        </div>
-        <div class="col-sm-8">
-          <label class="form-label small text-muted mb-1" for="profile-school">Trường</label>
-          <input type="text" class="form-control" id="profile-school" maxlength="120" value="${escapeHtml(profile.school || "")}" placeholder="Tên trường đang học" />
-        </div>
-      </div>
+        ${roleBadge}
+      </div>`;
+  };
+
+  const renderCard = (profile) => {
+    const teacher = profile.isTeacher === true;
+    const fields = profileFieldsFor(profile);
+    card.innerHTML = `
+      ${headHtml(profile, teacher)}
+      <div class="row g-2">${profileInputsHtml(fields, profile, "pf")}</div>
       <div class="text-end mt-3">
         <button type="button" class="btn btn-vni fw-bold" id="profile-save">Lưu hồ sơ</button>
       </div>`;
 
     card.querySelector("#profile-save").addEventListener("click", async () => {
-      const yearText = card.querySelector("#profile-birth-year").value.trim();
-      const school = card.querySelector("#profile-school").value.trim();
-      const birthYear = yearText ? Number(yearText) : null;
-      if (birthYear !== null && (!Number.isInteger(birthYear) || birthYear < 1950 || birthYear > 2100)) {
-        return alert("Năm sinh không hợp lệ.");
-      }
-
+      const values = readProfileInputs(card, fields, "pf");
+      if (!values) return;
       try {
-        await DB.updateStudentProfile(profile.username, { birthYear, school });
+        await DB.updateStudentProfile(profile.username, values);
         alert("Đã lưu hồ sơ.");
       } catch (error) {
         console.error(error);
@@ -61,18 +57,9 @@
     });
   };
 
-  const renderClasses = async (codes) => {
-    if (!codes.length) {
-      classesBox.innerHTML = '<p class="text-muted mb-0">Bạn chưa học lớp nào.</p>';
-      return;
-    }
-    const classes = await Promise.all(
-      codes.map(async (code) => {
-        const cls = await DB.getClass(code).catch(() => null);
-        return { code, name: cls?.name || "", teacherName: cls?.teacherName || "" };
-      })
-    );
-    classesBox.innerHTML = `<ul class="list-unstyled mb-0">${classes
+  // Một danh sách lớp: tên lớp, giáo viên và đường vào lớp.
+  const classList = (classes) =>
+    `<ul class="list-unstyled mb-0">${classes
       .map(
         (cls) => `
           <li class="d-flex justify-content-between align-items-center py-2 border-bottom">
@@ -81,13 +68,46 @@
           </li>`
       )
       .join("")}</ul>`;
+
+  const loadClassInfo = async (code) => {
+    const cls = await DB.getClass(code).catch(() => null);
+    return { code, name: cls?.name || "", teacherName: cls?.teacherName || "" };
+  };
+
+  // Giáo viên: lớp mình phụ trách lên trước, rồi các lớp đang học.
+  const renderClasses = async (profile) => {
+    const teacher = profile.isTeacher === true;
+    const joinedCodes = studentClassCodes(profile);
+    const owned = teacher
+      ? (await DB.listClasses()).filter((cls) => cls.teacher === profile.username).map((cls) => ({
+          code: cls.id,
+          name: cls.name || "",
+          teacherName: cls.teacherName || "",
+        }))
+      : [];
+    const ownedCodes = new Set(owned.map((cls) => cls.code));
+    const joined = await Promise.all(joinedCodes.filter((code) => !ownedCodes.has(code)).map(loadClassInfo));
+
+    if (!teacher) {
+      classesBox.innerHTML = joined.length ? classList(joined) : '<p class="text-muted mb-0">Bạn chưa học lớp nào.</p>';
+      return;
+    }
+
+    const ownedHtml = owned.length
+      ? classList(owned)
+      : '<p class="text-muted mb-0">Bạn chưa phụ trách lớp nào.</p>';
+    const joinedHtml = joined.length
+      ? `<h3 class="h6 fw-bold mt-4 mb-2">Lớp đang học</h3>${classList(joined)}`
+      : "";
+    classesBox.innerHTML = `<h3 class="h6 fw-bold mb-2">Lớp phụ trách</h3>${ownedHtml}${joinedHtml}`;
   };
 
   DB.getStudent(student.username)
     .then((profile) => {
-      const current = profile || student;
-      renderCard({ ...current, username: student.username });
-      return renderClasses(studentClassCodes(current));
+      const current = { ...(profile || student), username: student.username };
+      if (current.isTeacher && pageTitle) pageTitle.textContent = "👩‍🏫 Hồ sơ giáo viên";
+      renderCard(current);
+      return renderClasses(current);
     })
     .catch((error) => {
       console.error(error);

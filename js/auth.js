@@ -14,6 +14,7 @@ function saveStudentSession(student) {
       sbd: student.sbd,
       classCode: student.classCode || "",
       classCodes: studentClassCodes(student),
+      isTeacher: student.isTeacher === true,
       role: student.role === ROLE_ADMIN ? ROLE_ADMIN : ROLE_STUDENT,
     })
   );

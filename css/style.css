@@ -716,3 +716,306 @@ nav.navbar {
   color: rgba(255, 255, 255, 0.78);
   font-size: 14px;
 }
+
+/* Menu ⋮ trên thẻ lớp */
+.class-menu-toggle {
+  width: 36px;
+  height: 36px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: none;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.96);
+  color: #334155;
+  box-shadow: 0 4px 14px rgba(15, 23, 42, 0.18);
+  transition: transform 0.15s ease, box-shadow 0.15s ease, background 0.15s ease;
+}
+
+.class-menu-toggle:hover {
+  background: #fff;
+  box-shadow: 0 6px 18px rgba(15, 23, 42, 0.26);
+  transform: scale(1.06);
+}
+
+.class-menu-toggle:active {
+  transform: scale(0.96);
+}
+
+.class-menu-toggle svg {
+  width: 18px;
+  height: 18px;
+}
+
+.class-menu-panel {
+  position: absolute;
+  top: 44px;
+  right: 0;
+  min-width: 220px;
+  padding: 8px;
+  display: none;
+  background: #fff;
+  border-radius: 16px;
+  box-shadow: 0 18px 44px rgba(15, 23, 42, 0.2);
+  border: 1px solid rgba(15, 23, 42, 0.06);
+  transform-origin: top right;
+  animation: classMenuIn 0.16s ease-out;
+}
+
+.class-menu-panel.show {
+  display: block;
+}
+
+@keyframes classMenuIn {
+  from {
+    opacity: 0;
+    transform: translateY(-6px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.class-menu-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 10px 12px;
+  border: none;
+  border-radius: 11px;
+  background: none;
+  color: #1e293b;
+  font-size: 14px;
+  font-weight: 600;
+  text-align: left;
+  text-decoration: none;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+
+.class-menu-item:hover {
+  background: #fff4ec;
+  color: var(--vni-orange);
+}
+
+.class-menu-item + .class-menu-item {
+  margin-top: 2px;
+}
+
+.class-menu-icon {
+  width: 32px;
+  height: 32px;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 10px;
+  background: #f1f5f9;
+  font-size: 16px;
+}
+
+.class-menu-item:hover .class-menu-icon {
+  background: #ffe2cc;
+}
+
+.class-menu-divider {
+  height: 1px;
+  margin: 6px 4px;
+  background: #eef2f7;
+}
+
+/* ===== Hiệu ứng chuyển động ===== */
+/* Chỉ dùng transform/opacity để mượt; không dùng transform trên khung bao có modal (position: fixed). */
+@keyframes vniFadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes vniFadeUp {
+  from { opacity: 0; transform: translateY(12px); }
+  to { opacity: 1; transform: none; }
+}
+
+@keyframes vniSlideDown {
+  from { opacity: 0; transform: translateY(-8px); }
+  to { opacity: 1; transform: none; }
+}
+
+@keyframes vniFadeOut {
+  to { opacity: 0; }
+}
+
+/* Mở trang: nội dung hiện dần. Khi chuyển trang: mờ đi trước khi tải trang mới. */
+.landing-main {
+  animation: vniFadeIn 0.35s ease-out both;
+}
+
+body.page-leaving .landing-main {
+  animation: vniFadeOut 0.16s ease-in both;
+}
+
+/* Thẻ lớp, bài tập, thông báo và đề: xuất hiện lần lượt. */
+#class-list > div,
+#open-list > div,
+#hidden-list > div,
+.exam-card,
+.post-card,
+.assignment-row,
+.lesson-card {
+  animation: vniFadeUp 0.4s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+
+#class-list > div:nth-child(2),
+#open-list > div:nth-child(2),
+#hidden-list > div:nth-child(2) { animation-delay: 0.05s; }
+#class-list > div:nth-child(3),
+#open-list > div:nth-child(3),
+#hidden-list > div:nth-child(3) { animation-delay: 0.1s; }
+#class-list > div:nth-child(4),
+#open-list > div:nth-child(4),
+#hidden-list > div:nth-child(4) { animation-delay: 0.15s; }
+#class-list > div:nth-child(n+5),
+#open-list > div:nth-child(n+5),
+#hidden-list > div:nth-child(n+5) { animation-delay: 0.2s; }
+
+.section-card {
+  animation: vniFadeIn 0.4s ease-out both;
+}
+
+/* Mục mở/đóng (Các lớp đang mở, Các lớp đã ẩn và đóng) trượt xuống khi hiện. */
+#open-list:not([hidden]),
+#hidden-list:not([hidden]) {
+  animation: vniSlideDown 0.3s ease-out both;
+}
+
+/* Thẻ lớp nổi lên khi di chuột. */
+.class-card {
+  transition: transform 0.25s cubic-bezier(0.2, 0.7, 0.2, 1), box-shadow 0.25s ease, border-color 0.25s ease;
+}
+
+a:hover > .class-card,
+a:focus-visible > .class-card {
+  transform: translateY(-4px);
+  box-shadow: 0 16px 34px rgba(31, 42, 68, 0.16);
+  border-color: rgba(255, 102, 0, 0.35);
+}
+
+.exam-card,
+.post-card,
+.assignment-row,
+.section-card {
+  transition: box-shadow 0.25s ease, transform 0.25s ease;
+}
+
+.exam-card:hover,
+.post-card:hover {
+  box-shadow: 0 12px 28px rgba(31, 42, 68, 0.12);
+}
+
+/* Nút bấm: đổi màu mềm và hơi co khi nhấn. */
+.btn {
+  transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease, box-shadow 0.2s ease, transform 0.15s ease;
+}
+
+.btn:active {
+  transform: scale(0.97);
+}
+
+.btn-vni {
+  transition: background-color 0.2s ease, box-shadow 0.2s ease, transform 0.15s ease;
+}
+
+.btn-vni:hover {
+  box-shadow: 0 8px 20px rgba(255, 102, 0, 0.28);
+}
+
+/* Ô nhập: viền và bóng sáng lên khi lấy tiêu điểm. */
+.form-control,
+.form-select {
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+/* Hàng bài tập: đổi nền nhẹ khi di chuột. */
+.assignment-row {
+  transition: background-color 0.2s ease;
+  border-radius: 12px;
+  padding-left: 8px !important;
+  padding-right: 8px !important;
+}
+
+.assignment-row:hover {
+  background-color: #fff8f2;
+}
+
+/* Chuyển tab: nội dung tab mới trượt nhẹ vào và hiện dần. */
+@keyframes vniTabIn {
+  from { opacity: 0; transform: translateX(16px); }
+  to { opacity: 1; transform: none; }
+}
+
+@keyframes vniPop {
+  0% { transform: scale(0.94); }
+  60% { transform: scale(1.03); }
+  100% { transform: none; }
+}
+
+[data-panel]:not([hidden]),
+#login-view:not([hidden]),
+#landing-view:not([hidden]) {
+  animation: vniTabIn 0.35s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+
+/* Thanh tab: nút đổi màu mượt, tab đang chọn hơi nảy. */
+.nav-tabs .nav-link {
+  transition: color 0.25s ease, background-color 0.25s ease, border-color 0.25s ease, transform 0.2s ease;
+}
+
+.nav-tabs .nav-link:hover {
+  transform: translateY(-2px);
+}
+
+.nav-tabs .nav-link.active {
+  animation: vniPop 0.35s ease-out;
+}
+
+/* Menu bên trái: nền và chữ đổi mượt, mục di chuột sang phải một chút. */
+.side-item {
+  transition: background-color 0.2s ease, color 0.2s ease, transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.side-item:hover {
+  transform: translateX(4px);
+}
+
+/* Bảng: hàng đổi nền khi di chuột. */
+.table tbody tr {
+  transition: background-color 0.2s ease;
+}
+
+.table tbody tr:hover {
+  background-color: #fff8f2;
+}
+
+/* Tin nhắn chat và bình luận xuất hiện nhẹ. */
+.chat-bubble,
+.comment-item {
+  animation: vniFadeUp 0.3s ease-out both;
+}
+
+/* Ô chọn và ô tick đổi màu mượt. */
+.form-check-input {
+  transition: background-color 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+/* Tôn trọng cài đặt giảm chuyển động của hệ điều hành. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

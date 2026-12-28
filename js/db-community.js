@@ -79,12 +79,60 @@ Object.assign(DB, {
   },
 
   // Ném lỗi nếu mã lớp đã có.
-  async createClass(classCode, name) {
+  async createClass(classCode, name, visibility = "private") {
     const ref = firestore.collection("classes").doc(classCode);
     await firestore.runTransaction(async (transaction) => {
       const existing = await transaction.get(ref);
       if (existing.exists) throw new Error("Mã lớp này đã tồn tại.");
-      transaction.set(ref, { name, createdAt: Date.now() });
+      transaction.set(ref, { name, status: "open", visibility, createdAt: Date.now() });
+    });
+  },
+
+  // Học sinh tự tham gia lớp public đang mở. Lớp private hoặc chưa duyệt thì từ chối.
+  async joinPublicClass(classCode, username) {
+    const classRef = firestore.collection("classes").doc(classCode);
+    const studentRef = firestore.collection("students").doc(username);
+    await firestore.runTransaction(async (transaction) => {
+      const [classDoc, studentDoc] = await Promise.all([transaction.get(classRef), transaction.get(studentRef)]);
+      if (!classDoc.exists) throw new Error("Lớp này không tồn tại.");
+      const cls = classDoc.data();
+      if (!isPublicClass(cls)) throw new Error("Lớp này không mở tham gia tự do.");
+      if (cls.status === "pending") throw new Error("Lớp này chưa được admin duyệt.");
+      if (!studentDoc.exists) throw new Error("Không tìm thấy tài khoản học sinh.");
+      const codes = [...new Set([...studentClassCodes(studentDoc.data()), classCode])];
+      transaction.update(studentRef, { classCodes: codes, classCode: codes[0] });
+    });
+  },
+
+  // Giáo viên gửi yêu cầu mở lớp. Lớp ở trạng thái pending cho tới khi admin duyệt.
+  async requestClass(classCode, name, teacher, visibility = "private") {
+    const ref = firestore.collection("classes").doc(classCode);
+    await firestore.runTransaction(async (transaction) => {
+      const existing = await transaction.get(ref);
+      if (existing.exists) throw new Error("Mã lớp này đã tồn tại.");
+      transaction.set(ref, {
+        name,
+        status: "pending",
+        visibility,
+        teacher: teacher.username,
+        teacherName: teacher.name,
+        createdAt: Date.now(),
+      });
+    });
+  },
+
+  // Admin duyệt yêu cầu mở lớp.
+  approveClass(classCode) {
+    return firestore.collection("classes").doc(classCode).update({ status: "open", approvedAt: Date.now() });
+  },
+
+  // Admin từ chối: xóa yêu cầu, chỉ áp dụng cho lớp đang chờ duyệt.
+  async rejectClass(classCode) {
+    const ref = firestore.collection("classes").doc(classCode);
+    await firestore.runTransaction(async (transaction) => {
+      const existing = await transaction.get(ref);
+      if (!existing.exists || existing.data().status !== "pending") throw new Error("Yêu cầu này không còn chờ duyệt.");
+      transaction.delete(ref);
     });
   },
 

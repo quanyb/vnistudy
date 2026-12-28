@@ -128,10 +128,14 @@
             <tr>
               <td>${esc(studentClassCodes(student).join(", "))}</td>
               <td>${esc(student.name)}</td>
-              <td><code>${esc(student.username)}</code></td>
+              <td><code>${esc(student.username)}</code>${student.isTeacher ? ' <span class="badge bg-info text-dark">GV</span>' : ""}</td>
               <td><code>${esc(student.sbd)}</code></td>
               <td><code>${esc(student.password)}</code></td>
-              <td><button class="btn btn-danger btn-sm" data-action="delete-student" data-id="${esc(student.username)}">Xóa</button></td>
+              <td class="text-nowrap">
+                <button class="btn btn-outline-secondary btn-sm" data-action="edit-profile" data-id="${esc(student.username)}">Hồ sơ</button>
+                <button class="btn btn-outline-primary btn-sm" data-action="toggle-teacher" data-id="${esc(student.username)}" data-flag="${student.isTeacher ? "0" : "1"}">${student.isTeacher ? "Gỡ GV" : "Làm GV"}</button>
+                <button class="btn btn-danger btn-sm" data-action="delete-student" data-id="${esc(student.username)}">Xóa</button>
+              </td>
             </tr>`
           )
           .join("")
@@ -229,6 +233,72 @@
     if (action === "delete-student") {
       if (!confirm(`Xóa học sinh có username "${id}"?`)) return;
       await DB.deleteStudent(id);
+      return refreshStudents();
+    }
+
+    // Hộp thoại sửa hồ sơ: admin sửa tên và các trường riêng của học sinh hoặc giáo viên.
+    const openProfileEditor = (person) => {
+      const fields = profileFieldsFor(person);
+      const modal = document.createElement("div");
+      modal.style.cssText = "position:fixed;inset:0;background:rgba(15,23,42,.55);display:flex;align-items:center;justify-content:center;z-index:1050;padding:16px";
+      modal.innerHTML = `
+        <div style="background:#fff;border-radius:16px;padding:20px;max-width:620px;width:100%;max-height:90vh;overflow:auto">
+          <div class="d-flex justify-content-between align-items-center mb-3">
+            <h2 class="h5 fw-bold mb-0">Sửa hồ sơ ${person.isTeacher ? "giáo viên" : "học sinh"}</h2>
+            <button type="button" class="btn-close" data-close aria-label="Đóng"></button>
+          </div>
+          <div class="row g-2 mb-2">
+            <div class="col-sm-6">
+              <label class="form-label small text-muted mb-1" for="ap-name">Họ và tên</label>
+              <input type="text" class="form-control" id="ap-name" value="${esc(person.name)}" />
+            </div>
+            <div class="col-sm-6">
+              <label class="form-label small text-muted mb-1">Tên tài khoản</label>
+              <input type="text" class="form-control" value="${esc(person.username)}" disabled />
+            </div>
+          </div>
+          <div class="row g-2">${profileInputsHtml(fields, person, "ap")}</div>
+          <div class="d-flex justify-content-end gap-2 mt-3">
+            <button type="button" class="btn btn-outline-secondary" data-close>Hủy</button>
+            <button type="button" class="btn btn-vni fw-bold" id="ap-save">Lưu hồ sơ</button>
+          </div>
+        </div>`;
+
+      const close = () => modal.remove();
+      modal.addEventListener("click", (event) => {
+        if (event.target === modal || event.target.closest("[data-close]")) close();
+      });
+
+      modal.querySelector("#ap-save").addEventListener("click", async () => {
+        const name = modal.querySelector("#ap-name").value.trim();
+        if (!name) return alert("Nhập họ và tên.");
+        const values = readProfileInputs(modal, fields, "ap");
+        if (!values) return;
+        try {
+          await DB.updateStudentProfile(person.username, { ...values, name });
+          close();
+          await refreshStudents();
+        } catch (error) {
+          console.error(error);
+          alert(`Không lưu được hồ sơ: ${error.message}`);
+        }
+      });
+
+      document.body.appendChild(modal);
+    };
+
+    if (action === "edit-profile") {
+      const person = await DB.getStudent(id);
+      if (!person) return alert("Không tìm thấy hồ sơ.");
+      return openProfileEditor(person);
+    }
+
+    // Cấp hoặc gỡ quyền giáo viên. Giáo viên đăng nhập lại để quyền có hiệu lực.
+    if (action === "toggle-teacher") {
+      const button = document.querySelector(`[data-action="toggle-teacher"][data-id="${CSS.escape(id)}"]`);
+      const makeTeacher = button?.dataset.flag === "1";
+      if (!confirm(makeTeacher ? `Cấp quyền giáo viên cho "${id}"?` : `Gỡ quyền giáo viên của "${id}"?`)) return;
+      await DB.setTeacherFlag(id, makeTeacher);
       return refreshStudents();
     }
 

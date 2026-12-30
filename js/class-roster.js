@@ -6,7 +6,7 @@ const setupRosterAdd = async ({ code, container, teacherUsername, onDone }) => {
       <input type="search" class="form-control" id="roster-search" placeholder="Tìm theo tên, SBD hoặc tên tài khoản" style="max-width: 360px" />
       <button type="button" class="btn btn-sm btn-link p-0" id="roster-toggle">Chọn tất cả</button>
     </div>
-    <div id="roster-candidates" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:4px;max-height:300px;overflow:auto;border:1px solid #e2e8f0;border-radius:10px;padding:8px">
+    <div id="roster-candidates" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:4px;max-height:300px;overflow:auto;border:1px solid var(--vni-border);border-radius:10px;padding:8px">
       <p class="text-muted small mb-0">Đang tải danh sách học sinh...</p>
     </div>
     <div class="text-end mt-3">
@@ -66,7 +66,7 @@ const setupRosterAdd = async ({ code, container, teacherUsername, onDone }) => {
     candidatesBox.innerHTML = '<p class="text-danger small mb-0">Không tải được danh sách học sinh.</p>';
   }
 
-  search.addEventListener("input", render);
+  search.addEventListener("input", debounce(render));
 
   candidatesBox.addEventListener("change", updateButtons);
 

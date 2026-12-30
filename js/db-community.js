@@ -7,6 +7,22 @@
 //   classes/{classCode}                  -> lớp học do admin tạo (id là mã lớp)
 //   classes/{classCode}/messages/{id}    -> tin nhắn chat lớp
 
+// Gộp kết quả của nhiều truy vấn, bỏ trùng theo id tài liệu.
+const mergeQueries = async (queries) => {
+  const snapshots = await Promise.all(queries.map((query) => query.get()));
+  const byId = new Map();
+  snapshots.forEach((snapshot) => {
+    snapshotToList(snapshot).forEach((item) => byId.set(item.id, item));
+  });
+  return [...byId.values()];
+};
+
+const chunk = (items, size) => {
+  const parts = [];
+  for (let i = 0; i < items.length; i += size) parts.push(items.slice(i, i + size));
+  return parts;
+};
+
 Object.assign(DB, {
   // ---- Bài đăng ----
   // Lắng nghe realtime. Sắp xếp mới nhất trước ở phía client để không cần chỉ mục phức hợp.
@@ -137,9 +153,13 @@ Object.assign(DB, {
   },
 
   // Học sinh có mã lớp này trong danh sách lớp (một học sinh có thể học nhiều lớp).
+  // Chỉ đọc học sinh có lớp này (cả trường classCodes mới lẫn classCode cũ), không đọc toàn bộ.
   async listClassMembers(classCode) {
-    const snapshot = await firestore.collection("students").get();
-    return snapshotToList(snapshot)
+    const students = await mergeQueries([
+      firestore.collection("students").where("classCodes", "array-contains", classCode),
+      firestore.collection("students").where("classCode", "==", classCode),
+    ]);
+    return students
       .filter((student) => studentClassCodes(student).includes(classCode))
       .sort((a, b) => a.name.localeCompare(b.name, "vi"));
   },
@@ -205,19 +225,89 @@ Object.assign(DB, {
 
   // ---- Bảng xếp hạng theo lớp: các bài đã nộp của học sinh trong lớp ----
   // Lấy theo đề của lớp (không theo lớp ghi trong bài làm), vì học sinh có thể học nhiều lớp.
+  // Chỉ đọc bài làm của các đề thuộc lớp (theo examId, tối đa 30 đề mỗi truy vấn).
   async listSubmittedByClass(classCode) {
-    const [exams, snapshot] = await Promise.all([
-      DB.listClassExams(classCode),
-      firestore.collection("attempts").where("submitted", "==", true).get(),
-    ]);
-    const examIds = new Set(exams.map((exam) => String(exam.id)));
-    return snapshotToList(snapshot)
-      .filter((attempt) => examIds.has(String(attempt.examId)))
+    const exams = await DB.listClassExams(classCode);
+    // examId trong bài làm là chuỗi; thêm dạng số để không bỏ sót dữ liệu cũ.
+    const examValues = exams.flatMap((exam) => {
+      const id = String(exam.id);
+      return Number.isNaN(Number(id)) ? [id] : [id, Number(id)];
+    });
+    if (!examValues.length) return [];
+
+    const attempts = await mergeQueries(
+      chunk(examValues, 30).map((values) => firestore.collection("attempts").where("examId", "in", values))
+    );
+    return attempts
+      .filter((attempt) => attempt.submitted === true)
       .sort((a, b) => b.score - a.score);
+  },
+
+  // Xóa các bài làm có SBD không còn học sinh nào (bài còn sót lại từ trước khi xóa học sinh kéo theo bài làm).
+  async purgeOrphanAttempts() {
+    const [students, attempts] = await Promise.all([
+      firestore.collection("students").get(),
+      firestore.collection("attempts").get(),
+    ]);
+    const liveSbds = new Set(snapshotToList(students).map((student) => String(student.sbd)));
+    const orphans = attempts.docs.filter((doc) => !liveSbds.has(String(doc.data().sbd)));
+    for (const part of chunk(orphans, 400)) {
+      const batch = firestore.batch();
+      part.forEach((doc) => batch.delete(doc.ref));
+      await batch.commit();
+    }
+    return orphans.length;
   },
 
   // ---- Buổi học ----
   // classes/{classCode}/lessons/{id}: number, title, items [{type, text, link, label}], authorName, createdAt
+  // Thời điểm đăng gần nhất của lớp (bài tập hoặc thông báo), dùng để hiện chấm "mới".
+  async latestClassActivity(classCode) {
+    const [assignments, posts] = await Promise.all([
+      firestore.collection("classes").doc(classCode).collection("assignments").get(),
+      firestore.collection("posts").where("classCode", "==", classCode).where("kind", "==", "announce").get(),
+    ]);
+    const times = [...snapshotToList(assignments), ...snapshotToList(posts)].map((item) => item.createdAt ?? 0);
+    return Math.max(0, ...times);
+  },
+
+  // Các bài đã nộp của một học sinh (để vẽ biểu đồ điểm theo thời gian).
+  async listSubmittedBySbd(sbd) {
+    const snapshot = await firestore.collection("attempts").where("sbd", "==", sbd).get();
+    return snapshotToList(snapshot)
+      .filter((attempt) => attempt.submitted)
+      .sort((a, b) => (a.submittedAt ?? 0) - (b.submittedAt ?? 0));
+  },
+
+  // Xuất toàn bộ dữ liệu để sao lưu: học sinh, lớp, đề, bài làm, bài đăng, bài tập, buổi học.
+  async exportAllData() {
+    const [students, exams, attempts, posts, classes] = await Promise.all([
+      firestore.collection("students").get(),
+      firestore.collection("exams").get(),
+      firestore.collection("attempts").get(),
+      firestore.collection("posts").get(),
+      firestore.collection("classes").get(),
+    ]);
+    const classList = snapshotToList(classes);
+    const classDetails = await Promise.all(
+      classList.map(async (cls) => {
+        const [assignments, lessons] = await Promise.all([
+          firestore.collection("classes").doc(cls.id).collection("assignments").get(),
+          firestore.collection("classes").doc(cls.id).collection("lessons").get(),
+        ]);
+        return { ...cls, assignments: snapshotToList(assignments), lessons: snapshotToList(lessons) };
+      })
+    );
+    return {
+      exportedAt: new Date().toISOString(),
+      students: snapshotToList(students),
+      exams: snapshotToList(exams),
+      attempts: snapshotToList(attempts),
+      posts: snapshotToList(posts),
+      classes: classDetails,
+    };
+  },
+
   watchLessons(classCode, callback) {
     return firestore
       .collection("classes")
@@ -254,8 +344,11 @@ Object.assign(DB, {
   // ---- Bài kiểm tra của lớp (đề có trường classCode) ----
   // Đề thuộc lớp: đề do giáo viên tạo cho lớp, hoặc đề admin đã gắn vào lớp.
   async listClassExams(classCode) {
-    const snapshot = await firestore.collection("exams").get();
-    return snapshotToList(snapshot)
+    const exams = await mergeQueries([
+      firestore.collection("exams").where("classCodes", "array-contains", classCode),
+      firestore.collection("exams").where("classCode", "==", classCode),
+    ]);
+    return exams
       .filter((exam) => examClassCodes(exam).includes(classCode))
       .sort((a, b) => Number(a.id) - Number(b.id));
   },

@@ -72,7 +72,7 @@
     return `
       <div class="col-sm-6 col-lg-4">
         <div class="position-relative h-100">
-          <a class="text-decoration-none text-reset d-block h-100" href="class.html?code=${encodeURIComponent(cls.code)}">
+          <a class="text-decoration-none text-reset d-block h-100" data-code="${escapeHtml(cls.code)}" href="class.html?code=${encodeURIComponent(cls.code)}">
             <div class="class-card" style="--band-from: ${from}; --band-to: ${to}">
               <div class="class-card-band"><div class="class-card-avatar">${avatar}</div></div>
               <div class="class-card-body">
@@ -144,6 +144,55 @@
       ? `<button type="button" class="btn btn-sm btn-outline-secondary class-leave" data-code="${escapeHtml(cls.code)}">Rời lớp</button>`
       : "";
 
+  // Tìm kiếm: lọc thẻ lớp theo chữ đang gõ, và liệt kê đề thi khớp mà học sinh được làm.
+  let searchExams = null;
+  const applySearch = async (me) => {
+    const input = document.getElementById("global-search");
+    const results = document.getElementById("search-results");
+    const query = input.value.trim().toLowerCase();
+    document.querySelectorAll("#class-list > div, #open-list > div, #hidden-list > div").forEach((card) => {
+      card.hidden = Boolean(query) && !card.textContent.toLowerCase().includes(query);
+    });
+    if (!query) {
+      results.innerHTML = "";
+      return;
+    }
+    if (searchExams === null) searchExams = await DB.listExams().catch(() => []);
+    const matched = searchExams.filter((exam) => {
+      if (!String(exam.title || "").toLowerCase().includes(query)) return false;
+      if (isAdminUser) return true;
+      return !exam.allowedSbds?.length || exam.allowedSbds.includes(me?.sbd);
+    });
+    results.innerHTML = matched.length
+      ? `<div class="section-card py-2"><div class="small text-muted mb-1">Đề thi khớp với "${escapeHtml(query)}"</div>${matched
+          .map((exam) => `<a class="d-block py-1 text-decoration-none" href="home.html">📝 ${escapeHtml(exam.title)}</a>`)
+          .join("")}</div>`
+      : "";
+  };
+
+  const setupSearch = (me) => {
+    document.getElementById("global-search").addEventListener("input", debounce(() => applySearch(me)));
+  };
+
+  // Chấm "Mới" cho lớp có bài tập hoặc thông báo đăng sau lần xem cuối trên thiết bị này.
+  const markNewClasses = async () => {
+    const anchors = [...document.querySelectorAll("a[data-code]")];
+    await Promise.all(
+      anchors.map(async (anchor) => {
+        const code = anchor.dataset.code;
+        const key = `vni_seen_${code}`;
+        const seen = Number(localStorage.getItem(key) || 0);
+        // Lần đầu trên thiết bị: đặt mốc hiện tại, không đánh dấu mới.
+        if (!seen) return localStorage.setItem(key, String(Date.now()));
+        const latest = await DB.latestClassActivity(code).catch(() => 0);
+        const body = anchor.querySelector(".class-card-body");
+        if (latest > seen && body && !body.querySelector(".new-dot")) {
+          body.insertAdjacentHTML("afterbegin", '<span class="badge bg-danger new-dot mb-2">Mới</span>');
+        }
+      })
+    );
+  };
+
   const renderEmpty = (box, text) => {
     box.innerHTML = `<p class="text-center text-muted">${text}</p>`;
   };
@@ -190,6 +239,8 @@
       hiddenBox.innerHTML = archived.length
         ? archived.map((cls) => classCard(cls, cardOptions(cls))).join("")
         : '<p class="text-center text-muted col-12">Không có lớp nào đã ẩn hoặc đã đóng.</p>';
+      markNewClasses();
+      applySearch(me);
     } catch (error) {
       console.error(error);
       yourBox.innerHTML = '<p class="text-center text-danger">Không tải được danh sách lớp.</p>';
@@ -368,11 +419,13 @@
     if (isAdminUser) {
       setupCreateForm();
       setupPendingList();
+      setupSearch(student);
       await renderClasses(student);
       return;
     }
 
     const me = await refreshMe();
+    setupSearch(me);
     if (canRequestClass(me)) setupRequestForm(me);
     setupClassActions(me);
     await renderClasses(me);

@@ -12,6 +12,9 @@
   if (student.role === ROLE_ADMIN) {
     card.innerHTML = '<p class="text-muted mb-0">Tài khoản admin không có hồ sơ học sinh hay giáo viên. Sửa hồ sơ người khác ở trang Admin.</p>';
     classesBox.innerHTML = '<p class="text-muted mb-0">Admin quản lý tất cả các lớp ở mục Lớp học.</p>';
+    const passwordCard = document.getElementById("password-card");
+    passwordCard.previousElementSibling.hidden = true;
+    passwordCard.hidden = true;
     return;
   }
 
@@ -102,11 +105,92 @@
     classesBox.innerHTML = `<h3 class="h6 fw-bold mb-2">Lớp phụ trách</h3>${ownedHtml}${joinedHtml}`;
   };
 
+  // Biểu đồ điểm các bài kiểm tra đã nộp, theo thời gian (thang 10).
+  const renderScoreChart = async (profile) => {
+    const box = document.getElementById("score-chart");
+    const attempts = await DB.listSubmittedBySbd(profile.sbd).catch(() => []);
+    if (!attempts.length) {
+      box.innerHTML = '<p class="text-muted mb-0">Chưa có bài kiểm tra nào đã nộp.</p>';
+      return;
+    }
+
+    const W = 640;
+    const H = 220;
+    const P = 36;
+    const step = attempts.length > 1 ? (W - 2 * P) / (attempts.length - 1) : 0;
+    const x = (i) => (attempts.length > 1 ? P + i * step : W / 2);
+    const y = (score) => H - P - (Math.max(0, Math.min(10, Number(score) || 0)) / 10) * (H - 2 * P);
+
+    const grid = [0, 2.5, 5, 7.5, 10]
+      .map(
+        (value) =>
+          `<line x1="${P}" x2="${W - P}" y1="${y(value)}" y2="${y(value)}" stroke="#e2e8f0" /><text x="${P - 8}" y="${y(value) + 4}" font-size="11" text-anchor="end" fill="#64748b">${value}</text>`
+      )
+      .join("");
+    const line = attempts.map((attempt, i) => `${x(i)},${y(attempt.score)}`).join(" ");
+    const dots = attempts
+      .map(
+        (attempt, i) => `
+          <circle cx="${x(i)}" cy="${y(attempt.score)}" r="5" fill="#ff6600"><title>${escapeHtml(attempt.examTitle || "")}: ${Number(attempt.score).toFixed(2)}</title></circle>
+          <text x="${x(i)}" y="${y(attempt.score) - 10}" font-size="11" text-anchor="middle" fill="#1e293b" font-weight="600">${Number(attempt.score).toFixed(2)}</text>`
+      )
+      .join("");
+
+    const diff = Number(attempts[attempts.length - 1].score) - Number(attempts[0].score);
+    const trend = diff >= 0 ? "bg-success" : "bg-danger";
+    box.innerHTML = `
+      <div class="d-flex justify-content-between align-items-center mb-2">
+        <div class="small text-muted">Điểm qua ${attempts.length} bài kiểm tra (thang 10)</div>
+        <span class="badge ${trend}">${diff >= 0 ? "▲" : "▼"} ${Math.abs(diff).toFixed(2)} so với bài đầu</span>
+      </div>
+      <svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Biểu đồ điểm qua các bài kiểm tra">
+        ${grid}
+        <polyline points="${line}" fill="none" stroke="#ff6600" stroke-width="3" stroke-linejoin="round" />
+        ${dots}
+      </svg>`;
+  };
+
+  // Đổi mật khẩu: học sinh và giáo viên tự đổi, cần nhập mật khẩu hiện tại.
+  const setupPasswordCard = (username) => {
+    const currentBox = document.getElementById("pw-current");
+    const newBox = document.getElementById("pw-new");
+    const confirmBox = document.getElementById("pw-confirm");
+    const saveButton = document.getElementById("pw-save");
+
+    saveButton.addEventListener("click", async () => {
+      const current = currentBox.value;
+      const next = newBox.value;
+      const confirmValue = confirmBox.value;
+
+      if (!current || !next || !confirmValue) return alert("Nhập đủ cả ba ô mật khẩu.");
+      if (next.length < 6) return alert("Mật khẩu mới phải có ít nhất 6 ký tự.");
+      if (next !== confirmValue) return alert("Hai lần nhập mật khẩu mới chưa khớp.");
+      if (next === current) return alert("Mật khẩu mới phải khác mật khẩu hiện tại.");
+
+      saveButton.disabled = true;
+      try {
+        await DB.changeStudentPassword(username, current, next);
+        currentBox.value = "";
+        newBox.value = "";
+        confirmBox.value = "";
+        alert("Đã đổi mật khẩu. Lần đăng nhập sau hãy dùng mật khẩu mới.");
+      } catch (error) {
+        console.error(error);
+        alert(error.message);
+      } finally {
+        saveButton.disabled = false;
+      }
+    });
+  };
+
+  setupPasswordCard(student.username);
+
   DB.getStudent(student.username)
     .then((profile) => {
       const current = { ...(profile || student), username: student.username };
       if (current.isTeacher && pageTitle) pageTitle.textContent = "👩‍🏫 Hồ sơ giáo viên";
       renderCard(current);
+      renderScoreChart(current);
       return renderClasses(current);
     })
     .catch((error) => {

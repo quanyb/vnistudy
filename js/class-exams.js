@@ -9,6 +9,28 @@ const toDrivePreviewUrl = (link) => {
   return `https://drive.google.com/file/d/${match[1]}/preview`;
 };
 
+// Ô hạn nộp và tùy chọn nộp muộn, dùng chung cho form tạo và form sửa.
+const closeFieldsHtml = (prefix, exam) => `
+  <div class="row g-2 mb-2">
+    <div class="col-sm-6">
+      <label class="small fw-bold">Hạn nộp (để trống = không giới hạn)</label>
+      <input type="datetime-local" class="form-control" id="${prefix}-close" value="${closeAtToInput(examCloseAt(exam))}" />
+    </div>
+    <div class="col-sm-6 d-flex align-items-end">
+      <div class="form-check mb-2">
+        <input class="form-check-input" type="checkbox" id="${prefix}-late" ${examLateAllowed(exam) ? "checked" : ""} />
+        <label class="form-check-label small" for="${prefix}-late">Cho phép nộp muộn (đánh dấu "Nộp muộn")</label>
+      </div>
+    </div>
+  </div>`;
+
+// Một dòng chọn học sinh (checkbox kèm tên và SBD), mặc định được chọn.
+const memberPickHtml = (member, className) => `
+  <label style="display:flex;gap:8px;align-items:center;font-size:14px;padding:4px 6px;border-radius:8px;cursor:pointer">
+    <input type="checkbox" class="${className}" value="${escapeHtml(member.sbd)}" checked />
+    <span>${escapeHtml(member.name || member.username || "")} <span class="text-muted">(SBD ${escapeHtml(member.sbd)})</span></span>
+  </label>`;
+
 const clampDuration = (value) => Math.min(300, Math.max(1, Math.round(Number(value)) || 90));
 
 // members: học sinh của lớp (đã loại giáo viên).
@@ -40,6 +62,14 @@ const setupClassExams = ({ code, student, isManager, container, members }) => {
           <div class="col-md-4"><div class="key-grid two-col" id="cx-p2"></div></div>
           <div class="col-md-4"><div class="key-grid" id="cx-p3"></div></div>
         </div>
+        ${closeFieldsHtml("cx", {})}
+        <div class="d-flex justify-content-between align-items-center mt-2 mb-1">
+          <div class="small fw-bold">Học sinh được làm bài này <span class="text-muted fw-normal">(bỏ chọn để cấm, họ sẽ không thấy bài)</span></div>
+          <button type="button" class="btn btn-sm btn-link p-0" id="cx-c-toggle">Bỏ chọn tất cả</button>
+        </div>
+        <div id="cx-c-members" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:4px;max-height:220px;overflow:auto;border:1px solid var(--vni-border);border-radius:10px;padding:8px">
+          ${members.length ? members.map((member) => memberPickHtml(member, "cx-c-member")).join("") : '<p class="text-muted small mb-0">Lớp chưa có học sinh.</p>'}
+        </div>
         <div class="text-end">
           <button class="btn btn-vni fw-bold" id="cx-save">Tạo bài kiểm tra</button>
         </div>
@@ -54,7 +84,7 @@ const setupClassExams = ({ code, student, isManager, container, members }) => {
       <div class="section-card">
         <h2 class="h6 fw-bold">Thêm đề có sẵn vào lớp</h2>
         <p class="small text-muted mb-2">Chọn đề đã tạo ngoài lớp để hiện trong tab này. Học sinh trong lớp sẽ được thêm vào danh sách làm đề (nếu đề đang giới hạn SBD).</p>
-        <div id="cx-attach-list" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:4px;max-height:260px;overflow:auto;border:1px solid #e2e8f0;border-radius:10px;padding:8px"></div>
+        <div id="cx-attach-list" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:4px;max-height:260px;overflow:auto;border:1px solid var(--vni-border);border-radius:10px;padding:8px"></div>
         <div class="text-end mt-2">
           <button class="btn btn-vni fw-bold" id="cx-attach-save" disabled>Thêm vào lớp</button>
         </div>
@@ -71,7 +101,7 @@ const setupClassExams = ({ code, student, isManager, container, members }) => {
     <div class="exam-card">
       <div>
         <div class="fw-bold">${escapeHtml(exam.title)}</div>
-        <div class="small text-muted">Mã đề ${escapeHtml(exam.id)} · ${exam.durationMinutes ?? 90} phút · ${(exam.allowedSbds || []).length} học sinh</div>
+        <div class="small text-muted">Mã đề ${escapeHtml(exam.id)} · ${exam.durationMinutes ?? 90} phút · ${(exam.allowedSbds || []).length} học sinh${exam.closeAt ? ` · Hạn nộp: ${closeAtText(exam.closeAt)}${examLateAllowed(exam) ? "" : " (không nộp muộn)"}` : ""}</div>
       </div>
       <div class="d-flex gap-2">
         <a class="btn btn-sm btn-outline-primary rounded-pill" href="home.html">Vào Kiểm tra</a>
@@ -82,7 +112,8 @@ const setupClassExams = ({ code, student, isManager, container, members }) => {
     </div>`;
 
   const loadExams = async () => {
-    exams = await DB.listClassExams(code);
+    const all = await DB.listClassExams(code);
+    exams = isManager ? all : all.filter((exam) => !exam.allowedSbds?.length || exam.allowedSbds.includes(student.sbd));
     listBox.innerHTML = exams.length
       ? exams.map(renderExam).join("")
       : '<p class="text-center text-muted">Lớp chưa có bài kiểm tra nào.</p>';
@@ -129,7 +160,7 @@ const setupClassExams = ({ code, student, isManager, container, members }) => {
     modal.id = "cx-edit-modal";
     modal.style.cssText = "position:fixed;inset:0;background:rgba(15,23,42,.55);display:flex;align-items:center;justify-content:center;z-index:1050;padding:16px";
     modal.innerHTML = `
-      <div style="background:#fff;border-radius:16px;padding:20px;max-width:640px;width:100%;max-height:90vh;overflow:auto">
+      <div style="background:var(--vni-surface);border-radius:16px;padding:20px;max-width:640px;width:100%;max-height:90vh;overflow:auto">
         <div class="d-flex justify-content-between align-items-center mb-3">
           <h2 class="h5 fw-bold mb-0">Sửa bài kiểm tra</h2>
           <button type="button" class="btn-close" data-close aria-label="Đóng"></button>
@@ -148,11 +179,12 @@ const setupClassExams = ({ code, student, isManager, container, members }) => {
             <input type="text" class="form-control" id="cx-e-pdf" value="${escapeHtml(pdfValue)}" placeholder="Link Google Drive của đề PDF (không bắt buộc)" />
           </div>
         </div>
+        ${closeFieldsHtml("cx-e", exam)}
         <div class="d-flex justify-content-between align-items-center mt-3 mb-1">
           <div class="small fw-bold">Học sinh được làm đề</div>
           <button type="button" class="btn btn-sm btn-link p-0" id="cx-e-toggle">Chọn tất cả</button>
         </div>
-        <div id="cx-e-members" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:4px;max-height:260px;overflow:auto;border:1px solid #e2e8f0;border-radius:10px;padding:8px">
+        <div id="cx-e-members" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:4px;max-height:260px;overflow:auto;border:1px solid var(--vni-border);border-radius:10px;padding:8px">
           ${members.length ? memberRows(allowed) : '<p class="text-muted small mb-0">Lớp chưa có học sinh.</p>'}
         </div>
         ${outsiders.length ? `<div class="small text-muted mt-2">Giữ nguyên ${outsiders.length} SBD ngoài danh sách lớp.</div>` : ""}
@@ -183,11 +215,14 @@ const setupClassExams = ({ code, student, isManager, container, members }) => {
 
       try {
         const selected = memberBoxes().filter((box) => box.checked).map((box) => box.value);
+        if (![...outsiders, ...selected].length) return alert("Chọn ít nhất 1 học sinh được làm bài.");
         await DB.updateExamSettings(exam.id, {
           title,
           pdfUrl: toDrivePreviewUrl(modal.querySelector("#cx-e-pdf").value) || null,
           examPassword: modal.querySelector("#cx-e-password").value.trim(),
           durationMinutes: clampDuration(modal.querySelector("#cx-e-duration").value),
+          closeAt: closeAtFromInput(modal.querySelector("#cx-e-close").value),
+          lateAllowed: modal.querySelector("#cx-e-late").checked,
           allowedSbds: [...outsiders, ...selected],
         });
         close();
@@ -204,18 +239,31 @@ const setupClassExams = ({ code, student, isManager, container, members }) => {
   if (isManager) {
     buildAnswerKeyGrid("cx");
 
+    const composerBoxes = () => [...container.querySelectorAll(".cx-c-member")];
+    container.querySelector("#cx-c-toggle").addEventListener("click", (event) => {
+      const boxes = composerBoxes();
+      const allChecked = boxes.every((box) => box.checked);
+      boxes.forEach((box) => { box.checked = !allChecked; });
+      event.currentTarget.textContent = allChecked ? "Chọn tất cả" : "Bỏ chọn tất cả";
+    });
+
     container.querySelector("#cx-save").addEventListener("click", async () => {
       const title = container.querySelector("#cx-title").value.trim();
       if (!title) return alert("Nhập tên bài kiểm tra.");
       if (!members.length) return alert("Lớp chưa có học sinh nào để giao đề.");
+      const picked = [...container.querySelectorAll(".cx-c-member:checked")].map((box) => box.value);
+      // Đề không có ai được làm sẽ bị hiểu là mở cho tất cả, nên chặn trước.
+      if (!picked.length) return alert("Chọn ít nhất 1 học sinh được làm bài.");
 
       try {
         const exam = {
           title,
           pdfUrl: toDrivePreviewUrl(container.querySelector("#cx-pdf").value) || null,
           examPassword: container.querySelector("#cx-password").value.trim(),
-          allowedSbds: members.map((member) => member.sbd),
+          allowedSbds: picked,
           durationMinutes: clampDuration(container.querySelector("#cx-duration").value),
+          closeAt: closeAtFromInput(container.querySelector("#cx-close").value),
+          lateAllowed: container.querySelector("#cx-late").checked,
           answerKey: readAnswerKeyGrid("cx"),
           classCode: code,
           createdBy: student.name,
@@ -226,7 +274,7 @@ const setupClassExams = ({ code, student, isManager, container, members }) => {
         container.querySelector("#cx-pdf").value = "";
         container.querySelector("#cx-password").value = "";
         await loadExams();
-        alert(`Đã tạo bài kiểm tra (mã đề ${examId}) cho ${members.length} học sinh.`);
+        alert(`Đã tạo bài kiểm tra (mã đề ${examId}) cho ${picked.length} học sinh.`);
       } catch (error) {
         console.error(error);
         alert(`Không tạo được bài kiểm tra: ${error.message}`);

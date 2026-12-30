@@ -59,6 +59,25 @@ const readProfileInputs = (root, fields, prefix) => {
   return result;
 };
 
+// Số ngày từ hôm nay đến ngày YYYY-MM-DD (âm nếu đã qua). Trả về null nếu không có ngày.
+const daysUntil = (isoDate) => {
+  if (!isoDate) return null;
+  const [year, month, day] = isoDate.split("-").map(Number);
+  const target = new Date(year, month - 1, day);
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  return Math.round((target - today) / 86400000);
+};
+
+// Màu chữ cho ngày hạn: đỏ nếu đã quá, cam nếu còn 1 ngày hoặc hôm nay.
+const dueClass = (isoDate) => {
+  const days = daysUntil(isoDate);
+  if (days === null) return "text-muted";
+  if (days < 0) return "text-danger fw-semibold";
+  if (days <= 1) return "text-warning fw-semibold";
+  return "text-muted";
+};
+
 const classDatesText = (cls) => {
   const open = formatDate(cls?.openDate);
   const close = formatDate(cls?.closeDate);
@@ -96,6 +115,15 @@ const NAV_ITEMS = [
 ];
 
 // Dựng menu bên trái (cùng kiểu với trang chủ) vào phần tử #site-nav.
+// Trì hoãn gọi hàm đến khi người dùng ngừng gõ một lúc (tránh lọc lại mỗi phím bấm).
+const debounce = (fn, wait = 250) => {
+  let timer = null;
+  return (...args) => {
+    clearTimeout(timer);
+    timer = setTimeout(() => fn(...args), wait);
+  };
+};
+
 const renderNav = () => {
   const nav = document.getElementById("site-nav");
   if (!nav) return;
@@ -119,14 +147,36 @@ const renderNav = () => {
     <div class="side-greeting">Xin chào<b>${escapeHtml(user?.name ?? "")}</b></div>
     ${links}
     <div class="side-divider"></div>
+    <a class="side-item" href="#" id="theme-toggle"><span class="side-icon">${isDarkTheme() ? "☀️" : "🌙"}</span>${isDarkTheme() ? "Chế độ sáng" : "Chế độ tối"}</a>
     <a class="side-item side-item-logout" href="#" id="logout-link"><span class="side-icon">🚪</span>Đăng xuất</a>`;
 
   document.getElementById("logout-link").addEventListener("click", (event) => {
     event.preventDefault();
     logoutStudent();
   });
+
+  document.getElementById("theme-toggle").addEventListener("click", (event) => {
+    event.preventDefault();
+    setDarkTheme(!isDarkTheme());
+    renderNav();
+  });
 };
 
+// Chế độ tối: lưu trên trình duyệt, áp dụng cho cả Bootstrap (data-bs-theme) và CSS riêng (data-theme).
+const isDarkTheme = () => localStorage.getItem("vni_theme") === "dark";
+
+const setDarkTheme = (on) => {
+  localStorage.setItem("vni_theme", on ? "dark" : "light");
+  applyTheme();
+};
+
+const applyTheme = () => {
+  const dark = isDarkTheme();
+  document.documentElement.dataset.theme = dark ? "dark" : "light";
+  document.documentElement.dataset.bsTheme = dark ? "dark" : "light";
+};
+
+applyTheme();
 renderNav();
 
 // Chuyển trang mượt: nội dung mờ đi rồi mới tải trang mới (chỉ với liên kết nội bộ).

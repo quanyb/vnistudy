@@ -226,6 +226,7 @@
       const answers = collectAnswers();
       const score = calculateScore(exam.answerKey, answers);
       await DB.submitAttempt(key, answers, score, collectDraft());
+      DB.addAttemptEvent(key, { type: isAutomatic ? "auto-submit" : "submit" }).catch(() => {});
       showResult(score);
     } catch (error) {
       console.error(error);
@@ -267,14 +268,41 @@
       return;
     }
 
+    if (exam.allowedSbds?.length && !exam.allowedSbds.includes(student.sbd)) {
+      statusBar.textContent = `SBD ${student.sbd} không nằm trong danh sách dự thi của đề này.`;
+      submitButton.disabled = true;
+      return;
+    }
+
+    const now = Date.now();
+    const closeAt = examCloseAt(exam);
+    const late = closeAt !== null && now > closeAt;
+    const existing = await DB.getAttempt(key);
+    if (!existing && late && !examLateAllowed(exam)) {
+      statusBar.textContent = "Đã hết hạn nộp bài. Bạn không thể bắt đầu làm bài này.";
+      submitButton.disabled = true;
+      return;
+    }
+
     buildSheet(exam, student);
     setupPdfViewer(exam);
     submitButton.addEventListener("click", () => submitExam(false));
     sheet.addEventListener("input", scheduleDraftSave);
-    sheet.addEventListener("change", scheduleDraftSave);
+    sheet.addEventListener("change", (event) => {
+      scheduleDraftSave();
+      // Ghi lại từng lần chọn đáp án, kèm thời điểm. Ô nhập chữ chỉ ghi khi rời ô (change), không ghi theo từng phím.
+      const target = event.target;
+      if (!target.name && !target.id) return;
+      DB.addAttemptEvent(key, {
+        type: "answer",
+        question: target.name || target.id,
+        value: target.value,
+      }).catch(() => {});
+    });
 
     const durationMs = (exam.durationMinutes ?? EXAM_DURATION_MINUTES) * 60 * 1000;
-    const now = Date.now();
+    // Bài bắt đầu trước hạn: hết giờ tại hạn nộp. Bài bắt đầu sau hạn (cho phép nộp muộn): đủ thời lượng, đánh dấu muộn.
+    const deadline = late || closeAt === null ? now + durationMs : Math.min(now + durationMs, closeAt);
     const attempt = await DB.ensureAttempt(key, {
       name: student.name,
       sbd: student.sbd,
@@ -282,7 +310,8 @@
       examId: String(examId),
       examTitle: exam.title,
       startedAt: now,
-      deadline: now + durationMs,
+      deadline,
+      late,
       submitted: false,
       draft: { texts: {}, radios: {} },
     });
@@ -297,6 +326,9 @@
       statusBar.textContent = "Chế độ xem lại · Bài đã nộp, không thể sửa.";
       return;
     }
+
+    // Chỉ ghi "bắt đầu" khi bài vừa được tạo (startedAt trùng mốc vừa tạo).
+    if (attempt.startedAt === now) DB.addAttemptEvent(key, { type: "start" }).catch(() => {});
 
     applyDraft(attempt.draft);
     lastSavedJson = JSON.stringify(attempt.draft || {});
@@ -313,7 +345,9 @@
       },
     });
 
-    statusBar.textContent = `Đã kết nối · Bài làm được lưu tự động (Phòng thi: ${examId}_${student.sbd})`;
+    statusBar.textContent = attempt.late
+      ? "Đã quá hạn nộp · Bài này sẽ được đánh dấu nộp muộn."
+      : `Đã kết nối · Bài làm được lưu tự động (Phòng thi: ${examId}_${student.sbd})`;
   };
 
   startExam().catch((error) => {

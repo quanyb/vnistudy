@@ -44,6 +44,37 @@ function examClassCodes(exam) {
   return exam?.classCode ? [exam.classCode] : [];
 }
 
+// Hạn nộp bài: closeAt là mili giây (null = không giới hạn); lateAllowed mặc định là true.
+function examCloseAt(exam) {
+  return typeof exam?.closeAt === "number" ? exam.closeAt : null;
+}
+
+function examLateAllowed(exam) {
+  return exam?.lateAllowed !== false;
+}
+
+// Ô datetime-local (giờ địa phương) <-> mili giây.
+function closeAtFromInput(value) {
+  if (!value) return null;
+  const time = new Date(value).getTime();
+  return Number.isNaN(time) ? null : time;
+}
+
+function closeAtToInput(ms) {
+  if (typeof ms !== "number") return "";
+  const d = new Date(ms);
+  const pad = (n) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
+// Hiển thị hạn nộp: dd/mm/yyyy HH:mm
+function closeAtText(ms) {
+  if (typeof ms !== "number") return "";
+  const d = new Date(ms);
+  const pad = (n) => String(n).padStart(2, "0");
+  return `${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
 function attemptKey(sbd, examId) {
   return `${sbd}_${examId}`;
 }
@@ -121,6 +152,17 @@ const DB = {
     return doc.exists ? { id: doc.id, ...doc.data() } : null;
   },
 
+  // Đổi mật khẩu: kiểm tra mật khẩu hiện tại trong transaction rồi mới ghi mật khẩu mới.
+  async changeStudentPassword(username, currentPassword, newPassword) {
+    const ref = firestore.collection("students").doc(username);
+    await firestore.runTransaction(async (transaction) => {
+      const existing = await transaction.get(ref);
+      if (!existing.exists) throw new Error("Không tìm thấy tài khoản.");
+      if (existing.data().password !== currentPassword) throw new Error("Mật khẩu hiện tại không đúng.");
+      transaction.update(ref, { password: newPassword, passwordChangedAt: Date.now() });
+    });
+  },
+
   // Admin cấp hoặc gỡ quyền giáo viên (được gửi yêu cầu mở lớp).
   setTeacherFlag(username, isTeacher) {
     return firestore.collection("students").doc(username).update({ isTeacher });
@@ -146,8 +188,16 @@ const DB = {
     });
   },
 
-  deleteStudent(username) {
-    return firestore.collection("students").doc(username).delete();
+  // Xóa học sinh kèm toàn bộ bài làm của SBD đó, để không còn trong bảng xếp hạng hay danh sách nộp bài.
+  async deleteStudent(username) {
+    const student = await DB.getStudent(username).catch(() => null);
+    const batch = firestore.batch();
+    batch.delete(firestore.collection("students").doc(username));
+    if (student?.sbd) {
+      const attempts = await firestore.collection("attempts").where("sbd", "==", student.sbd).get();
+      attempts.docs.forEach((doc) => batch.delete(doc.ref));
+    }
+    await batch.commit();
   },
 
   // ---- Bài làm ----
@@ -168,6 +218,28 @@ const DB = {
   },
 
   // Lắng nghe thay đổi của bài làm (đồng bộ nháp khi mở cùng bài ở nhiều thiết bị).
+  // Lịch sử thao tác của bài làm: bắt đầu, chọn đáp án, nộp. Mỗi sự kiện là một tài liệu con.
+  addAttemptEvent(key, event) {
+    return firestore
+      .collection("attempts")
+      .doc(key)
+      .collection("events")
+      .add({ ...event, at: Date.now() });
+  },
+
+  // Theo dõi thời gian thực. Trả về hàm dừng lắng nghe.
+  watchAttemptEvents(key, callback) {
+    return firestore
+      .collection("attempts")
+      .doc(key)
+      .collection("events")
+      .orderBy("at")
+      .onSnapshot(
+        (snapshot) => callback(snapshotToList(snapshot)),
+        (error) => console.error("Không đọc được lịch sử làm bài:", error)
+      );
+  },
+
   watchAttempt(key, callback) {
     return firestore
       .collection("attempts")

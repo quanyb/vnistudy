@@ -62,6 +62,30 @@
   // ---------- Bài tập ----------
   const assignmentList = document.getElementById("assignment-list");
   let assignmentItems = [];
+  let currentClass = null;
+
+  // Nhắc học sinh: lớp sắp đóng, hoặc bài tập chưa nộp đến hạn hôm nay/ngày mai.
+  const renderReminders = () => {
+    const box = document.getElementById("class-reminder");
+    if (!box || !student || !currentClass || canManageClass(student, currentClass)) {
+      if (box) box.innerHTML = "";
+      return;
+    }
+    const messages = [];
+    const closeDays = daysUntil(currentClass.closeDate);
+    if (closeDays !== null && closeDays >= 0 && closeDays <= 1) {
+      messages.push(closeDays === 0 ? "Lớp đóng hôm nay." : "Lớp đóng vào ngày mai.");
+    }
+    assignmentItems.forEach((item) => {
+      const days = daysUntil(item.dueDate);
+      if (days === null || days < 0 || days > 1) return;
+      if (item.done?.[student.username]) return;
+      messages.push(`Bài tập "${item.title}" ${days === 0 ? "hết hạn hôm nay" : "hết hạn ngày mai"}.`);
+    });
+    box.innerHTML = messages.length
+      ? `<div class="alert alert-warning mb-0 d-flex gap-2"><span>⏰</span><div>${messages.map(escapeHtml).join("<br>")}</div></div>`
+      : "";
+  };
 
   const assignmentCard = (item, isManager) => {
     const done = !!item.done?.[student.username];
@@ -80,7 +104,7 @@
       <div class="post-card assignment-row d-flex justify-content-between align-items-start gap-3 py-2" data-id="${item.id}">
         <div class="min-w-0">
           ${titleHtml}
-          <div class="small text-muted">${formatDateTime(item.createdAt)}${countText}</div>
+          <div class="small text-muted">${formatDateTime(item.createdAt)}${item.dueDate ? ` · <span class="${dueClass(item.dueDate)}">Hạn ${formatDate(item.dueDate)}</span>` : ""}${countText}</div>
         </div>
         <div class="d-flex align-items-center gap-2 flex-shrink-0">
           ${managerButtons}
@@ -92,6 +116,7 @@
   const setupAssignments = (isManager) => {
     DB.watchAssignments(code, (items) => {
       assignmentItems = items;
+      renderReminders();
       assignmentList.innerHTML = items.length
         ? items.map((item) => assignmentCard(item, isManager)).join("")
         : '<p class="text-center text-muted">Chưa có bài tập nào.</p>';
@@ -141,12 +166,14 @@
       try {
         await DB.addAssignment(code, {
           title,
+          dueDate: document.getElementById("assignment-due").value || null,
           link: safeHttpUrl(link),
           authorName: student.name,
           authorUsername: student.username,
         });
         titleBox.value = "";
         linkBox.value = "";
+        document.getElementById("assignment-due").value = "";
       } catch (error) {
         alert("Không đăng được bài tập. Thử lại sau.");
       }
@@ -286,6 +313,10 @@
   loadClassState()
     .then(({ cls, members }) => {
       const isManager = canManageClass(student, cls);
+      currentClass = cls;
+      renderReminders();
+      // Đánh dấu đã xem lớp này trên thiết bị, để trang Lớp học biết có gì mới.
+      localStorage.setItem(`vni_seen_${code}`, String(Date.now()));
       // Lớp đang chờ admin duyệt chỉ hiện với admin và giáo viên phụ trách.
       if (cls?.status === "pending" && !isManager) {
         document.getElementById("class-title").textContent = "Lớp chưa được mở";

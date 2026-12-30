@@ -38,7 +38,7 @@
     card.innerHTML = `
       <div>
         <div class="fw-bold">${escapeHtml(exam.title)}</div>
-        <div class="small text-muted">Thời gian làm bài: ${exam.durationMinutes ?? EXAM_DURATION_MINUTES} phút</div>
+        <div class="small text-muted">Thời gian làm bài: ${exam.durationMinutes ?? EXAM_DURATION_MINUTES} phút${examCloseAt(exam) ? ` · Hạn nộp: ${closeAtText(examCloseAt(exam))}` : ""}</div>
       </div>
       <div class="d-flex gap-2 align-items-center">
         ${exam.examPassword ? '<input type="password" class="form-control form-control-sm pwd-input" placeholder="Mật khẩu đề" style="width: 150px" />' : ""}

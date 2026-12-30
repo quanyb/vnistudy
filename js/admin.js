@@ -173,6 +173,8 @@
     $("edit-exam-title").value = exam.title ?? "";
     $("edit-duration").value = exam.durationMinutes ?? EXAM_DURATION_MINUTES;
     $("edit-password").value = exam.examPassword ?? "";
+    $("edit-close").value = closeAtToInput(examCloseAt(exam));
+    $("edit-late").checked = examLateAllowed(exam);
     $("edit-pdf-link").value = exam.pdfUrl ?? "";
     $("edit-sbds").value = (exam.allowedSbds ?? []).join("\n");
     fillKeyGrid("edit", exam.answerKey);
@@ -242,7 +244,7 @@
       const modal = document.createElement("div");
       modal.style.cssText = "position:fixed;inset:0;background:rgba(15,23,42,.55);display:flex;align-items:center;justify-content:center;z-index:1050;padding:16px";
       modal.innerHTML = `
-        <div style="background:#fff;border-radius:16px;padding:20px;max-width:620px;width:100%;max-height:90vh;overflow:auto">
+        <div style="background:var(--vni-surface);border-radius:16px;padding:20px;max-width:620px;width:100%;max-height:90vh;overflow:auto">
           <div class="d-flex justify-content-between align-items-center mb-3">
             <h2 class="h5 fw-bold mb-0">Sửa hồ sơ ${person.isTeacher ? "giáo viên" : "học sinh"}</h2>
             <button type="button" class="btn-close" data-close aria-label="Đóng"></button>
@@ -311,6 +313,44 @@
     }
   };
 
+  // Sao lưu: tải toàn bộ dữ liệu thành file JSON. File chứa mật khẩu, hãy cất kỹ.
+  document.getElementById("purge-orphans")?.addEventListener("click", async (event) => {
+    if (!confirm("Xóa toàn bộ bài làm của những SBD không còn học sinh nào? Thao tác này không hoàn tác được.")) return;
+    const button = event.currentTarget;
+    button.disabled = true;
+    try {
+      const count = await DB.purgeOrphanAttempts();
+      await refreshSubmissions();
+      alert(`Đã xóa ${count} bài làm của học sinh đã bị xóa.`);
+    } catch (error) {
+      console.error(error);
+      alert(`Không dọn được: ${error.message}`);
+    } finally {
+      button.disabled = false;
+    }
+  });
+
+  document.getElementById("backup-export")?.addEventListener("click", async (event) => {
+    const button = event.currentTarget;
+    button.disabled = true;
+    try {
+      const data = await DB.exportAllData();
+      const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      const stamp = new Date().toISOString().slice(0, 10);
+      link.href = url;
+      link.download = `vnistudy-backup-${stamp}.json`;
+      link.click();
+      URL.revokeObjectURL(url);
+    } catch (error) {
+      console.error(error);
+      alert(`Không xuất được dữ liệu: ${error.message}`);
+    } finally {
+      button.disabled = false;
+    }
+  });
+
   document.addEventListener("click", (event) => {
     const closeTarget = event.target.closest("[data-close-modal]");
     if (closeTarget) return closeModal(closeTarget.dataset.closeModal);
@@ -346,6 +386,8 @@
         examPassword: $("exam-password").value.trim(),
         allowedSbds: parseSbdList($("exam-sbds").value),
         durationMinutes: clampDuration($("exam-duration").value),
+        closeAt: closeAtFromInput($("exam-close").value),
+        lateAllowed: $("exam-late").checked,
         answerKey: readKeyGrid("new"),
       };
       const examId = await DB.nextExamId();
@@ -371,6 +413,8 @@
         examPassword: $("edit-password").value.trim(),
         allowedSbds: parseSbdList($("edit-sbds").value),
         durationMinutes: clampDuration($("edit-duration").value),
+        closeAt: closeAtFromInput($("edit-close").value),
+        lateAllowed: $("edit-late").checked,
       });
       await DB.updateExamKey(editingExamId, readKeyGrid("edit"));
       closeModal("edit-modal");

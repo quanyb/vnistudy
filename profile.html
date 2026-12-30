@@ -18,6 +18,34 @@
           <p class="text-muted mb-0">Đang tải hồ sơ...</p>
         </div>
 
+        <h2 class="landing-title mt-5">📈 Tiến bộ của bạn</h2>
+        <div class="section-card" id="score-chart">
+          <p class="text-muted mb-0">Đang tải biểu đồ...</p>
+        </div>
+
+        <h2 class="landing-title mt-5">🔒 Đổi mật khẩu</h2>
+        <div class="section-card" id="password-card">
+          <div class="row g-2">
+            <div class="col-md-4">
+              <label class="form-label small text-muted mb-1" for="pw-current">Mật khẩu hiện tại</label>
+              <input type="password" class="form-control" id="pw-current" autocomplete="current-password" />
+            </div>
+            <div class="col-md-4">
+              <label class="form-label small text-muted mb-1" for="pw-new">Mật khẩu mới</label>
+              <input type="password" class="form-control" id="pw-new" minlength="6" autocomplete="new-password" />
+            </div>
+            <div class="col-md-4">
+              <label class="form-label small text-muted mb-1" for="pw-confirm">Nhập lại mật khẩu mới</label>
+              <input type="password" class="form-control" id="pw-confirm" minlength="6" autocomplete="new-password" />
+            </div>
+          </div>
+          <div class="small text-muted mt-2">Mật khẩu mới có ít nhất 6 ký tự và khác mật khẩu hiện tại.</div>
+          <div class="text-end mt-3">
+            <button type="button" class="btn btn-vni fw-bold" id="pw-save">Đổi mật khẩu</button>
+          </div>
+        </div>
+
+        <h2 class="landing-title mt-5">🏫 Lớp học</h2>
         <h2 class="landing-title mt-5">🏫 Lớp học</h2>
         <div class="section-card" id="profile-classes">
           <p class="text-muted mb-0">Đang tải...</p>
